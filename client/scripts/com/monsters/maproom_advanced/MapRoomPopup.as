@@ -81,21 +81,38 @@ package com.monsters.maproom_advanced {
 
         public static var s_Instance:MapRoomPopup = null;
 
+        private static const CLASSIC_STAGE_WIDTH:int = 1024;
+        private static const CLASSIC_STAGE_HEIGHT:int = 768;
+        private static const LARGE_WINDOW_RATIO:Number = 0.80;
+
+        internal static function getWindowBounds(stageWidth:int, stageHeight:int, fullScreen:Boolean, center:Point):Rectangle {
+            var classicWidth:int = Math.min(stageWidth, CLASSIC_STAGE_WIDTH);
+            var classicHeight:int = Math.min(stageHeight, CLASSIC_STAGE_HEIGHT);
+            var bounds:Rectangle = fullScreen
+                ? new Rectangle((760 - classicWidth) / 2, (720 - classicHeight) / 2 + 20, classicWidth - 20, classicHeight - 40)
+                : new Rectangle(20, 20, 720, 480);
+            if (stageWidth > CLASSIC_STAGE_WIDTH || stageHeight > CLASSIC_STAGE_HEIGHT) {
+                bounds.width = Math.max(bounds.width, Math.round(stageWidth * LARGE_WINDOW_RATIO));
+                bounds.height = Math.max(bounds.height, Math.round(stageHeight * LARGE_WINDOW_RATIO));
+                bounds.x = Math.round(center.x - bounds.width / 2);
+                bounds.y = Math.round(center.y - bounds.height / 2);
+            }
+            return bounds;
+        }
+
         public function MapRoomPopup() {
             var i:int;
             this._sortArray = [];
             super();
-            // Scale from the original 1004 x 680 map window at 1280 x 720.
-            var windowWidth:int = Math.round(GLOBAL._ROOT.stage.stageWidth * 1004 / 1280 * 0.80);
-            var windowHeight:int = Math.round(GLOBAL.GetGameHeight() * 680 / 720 * 0.70);
             this._fullScreen = GLOBAL.isFullScreen;
+            var bounds:Rectangle = getWindowBounds(GLOBAL._ROOT.stage.stageWidth, GLOBAL.GetGameHeight(), this._fullScreen, GLOBAL._SCREENCENTER);
             var sidebarWidth:int = this._fullScreen ? 175 : 170;
-            mcFrame2.x = Math.round(GLOBAL._SCREENCENTER.x - windowWidth / 2);
-            mcFrame2.y = Math.round(GLOBAL._SCREENCENTER.y - windowHeight / 2);
+            mcFrame2.x = bounds.x;
+            mcFrame2.y = bounds.y;
             mcFrame.x = mcFrame2.x + sidebarWidth;
             mcFrame.y = mcFrame2.y;
-            mcFrame.width = Math.max(1, windowWidth - sidebarWidth);
-            mcFrame.height = Math.max(1, windowHeight);
+            mcFrame.width = Math.max(1, bounds.width - sidebarWidth);
+            mcFrame.height = Math.max(1, bounds.height);
             mcMask.x = mcFrame.x;
             mcMask.y = mcFrame.y;
             mcMask.mcMask.width = mcFrame.width;
