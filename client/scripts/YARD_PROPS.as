@@ -7641,10 +7641,12 @@ package {
                     "imageData": {
                         "baseurl": "buildings/spurtztower/",
                         "1": {
-                            "anim": ["top-normal-anim.v2.png", new Rectangle(-27, -57, 51, 43), 31],
+                            // "anim": ["top-normal-anim.v2.png", new Rectangle(-27, -57, 51, 43), 31],
+                            "anim": ["top-normal-anim.v2.png", new Rectangle(-29, -62, 54, 42), 31],
                             "top": ["normal_base.png", new Point(-39, -35)],
                             "shadow": ["normal_damaged_shadow.jpg", new Point(-31, 10)],
-                            "animdamaged": ["top-damaged-anim.v2.png", new Rectangle(-27, -57, 50, 43), 31],
+                            // "animdamaged": ["top-damaged-anim.v2.png", new Rectangle(-27, -57, 50, 43), 31],
+                            "animdamaged": ["top-damaged-anim.v2.png", new Rectangle(-29, -62, 54, 42), 31],
                             "topdamaged": ["damaged_base.png", new Point(-39, -35)],
                             "shadowdamaged": ["normal_damaged_shadow.jpg", new Point(-38, 16)],
                             "topdestroyed": ["destroyed_base.png", new Point(-39, -13)]
