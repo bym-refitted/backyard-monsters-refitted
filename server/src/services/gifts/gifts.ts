@@ -116,13 +116,14 @@ const giftPlayers = async (user: User, candidateIds: number[], friends: Set<numb
 };
 
 /**
- * Which of the given players already hold the most unclaimed gifts allowed.
+ * Which of the given players already hold the most unclaimed gifts allowed, for
+ * skipping them when sending and for marking their card on the friends page.
  *
  * @param {number[]} userIds - The players to check.
- * @param {EntityManager} em - The entity manager to read through.
+ * @param {EntityManager} [em] - The entity manager to read through, when inside a transaction.
  * @returns {Promise<Set<number>>} The ids whose pile is full.
  */
-const getFullInboxes = async (userIds: number[], em: EntityManager): Promise<Set<number>> => {
+export const getFullInboxes = async (userIds: number[], em: EntityManager = postgres.em): Promise<Set<number>> => {
   if (!userIds.length) return new Set();
 
   const rows = await em
