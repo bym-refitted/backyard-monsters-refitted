@@ -20,7 +20,9 @@ package com.monsters.replayableEvents.monsterInvasion.monsterBlitzkrieg {
             _name = "Monster Blitzkrieg";
             _originalStartDate = 0;
             _progress = -1;
-            _priority = 200;
+            // _priority = 200;
+            _priority = 700;
+            // _duration = 518400;
             _id = 2;
             _titleImage = "events/monblitz/monblitz_logo.v3.png";
             _imageURL = "events/monblitz/monblitz_event.png";
@@ -28,15 +30,27 @@ package com.monsters.replayableEvents.monsterInvasion.monsterBlitzkrieg {
             _wavesTotal = this._WAVES_TOTAL;
             _rewardMessage = new MonsterBlitzkriegRewardMessage();
             super(this._WAVES_TOTAL);
+            _duration = 518400;
         }
 
         override protected function getWaveArray():Array {
             return WAVES;
         }
 
+        /**
+         * Offered to Town Hall 3-4 players in their main yard until they have won Slimeattikus,
+         * as the original client ran it once per player.
+         */
         override public function doesQualify():Boolean {
-            var _loc1_:uint = GLOBAL.townHall._lvl.Get();
-            return _loc1_ >= 3 && _loc1_ <= 4;
+            var isInMainYard:Boolean = GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && BASE.isMainYard && Boolean(GLOBAL.townHall);
+            if (!isInMainYard)
+                return false;
+
+            var townHallLevel:uint = GLOBAL.townHall._lvl.Get();
+            var isRightTownHall:Boolean = townHallLevel >= 3 && townHallLevel <= 4;
+            var hasWonReward:Boolean = RewardHandler.instance.getRewardByID(UnlockSlimeattikusReward.ID) != null;
+
+            return isRightTownHall && !hasWonReward;
         }
 
         override protected function onEventComplete():void {

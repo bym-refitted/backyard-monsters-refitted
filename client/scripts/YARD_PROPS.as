@@ -1,5 +1,6 @@
 package {
     import com.cc.utils.SecNum;
+    import com.monsters.halloween.HalloweenMiniPumpkin;
     import com.monsters.siege.SiegeFactory;
     import com.monsters.siege.SiegeLab;
     import flash.geom.Point;
@@ -1824,7 +1825,7 @@ package {
                         "4": {"img": "17.4.png"},
                         "5": {"img": "17.5.png"}
                     },
-                    "quantity": [0, 0, 30, 60, 120, 200, 220, 280, 300, 340, 400],
+                    "quantity": [0, 0, 30, 120, 120, 200, 220, 280, 300, 340, 400],
                     "hp": [1000, 2300, 5750, 18000, 27000],
                     "repairTime": [5, 5, 5, 5, 5]
                 }, {
@@ -3982,8 +3983,10 @@ package {
                     "sale": 0,
                     "description": "Temporary pumpkin for picking",
                     "block": true,
-                    "cls": BDECORATION,
-                    "quantity": [0],
+                    // "cls": BDECORATION,
+                    "cls": HalloweenMiniPumpkin,
+                    // "quantity": [0],
+                    "quantity": [5],
                     "hp": [10],
                     "repairTime": [10],
                     "imageData": {
@@ -7638,10 +7641,12 @@ package {
                     "imageData": {
                         "baseurl": "buildings/spurtztower/",
                         "1": {
-                            "anim": ["top-normal-anim.v2.png", new Rectangle(-27, -57, 51, 43), 31],
+                            // "anim": ["top-normal-anim.v2.png", new Rectangle(-27, -57, 51, 43), 31],
+                            "anim": ["top-normal-anim.v2.png", new Rectangle(-29, -62, 54, 42), 31],
                             "top": ["normal_base.png", new Point(-39, -35)],
                             "shadow": ["normal_damaged_shadow.jpg", new Point(-31, 10)],
-                            "animdamaged": ["top-damaged-anim.v2.png", new Rectangle(-27, -57, 50, 43), 31],
+                            // "animdamaged": ["top-damaged-anim.v2.png", new Rectangle(-27, -57, 50, 43), 31],
+                            "animdamaged": ["top-damaged-anim.v2.png", new Rectangle(-29, -62, 54, 42), 31],
                             "topdamaged": ["damaged_base.png", new Point(-39, -35)],
                             "shadowdamaged": ["normal_damaged_shadow.jpg", new Point(-38, 16)],
                             "topdestroyed": ["destroyed_base.png", new Point(-39, -13)]

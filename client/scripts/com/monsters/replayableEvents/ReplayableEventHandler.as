@@ -41,28 +41,94 @@ package com.monsters.replayableEvents {
         }
 
         public static function initialize(param1:Object = null):void {
-            var _loc2_:ReplayableEvent = null;
-            var _loc3_:Number = NaN;
+            // var _loc2_:ReplayableEvent = null;
+            // var _loc3_:Number = NaN;
             if (GLOBAL.isAtHome() && TUTORIAL.hasFinished) {
                 if (param1) {
                     importData(param1);
                 }
+                selectScheduledEvent();
                 if (activeEvent) {
                     activeEvent.initialize();
                     checkIfActiveEventIsFinished();
                 }
-                else if (canScheduleNewEvent()) {
-                    _loc2_ = getQualifiedEvent();
-                    if (_loc2_) {
-                        _loc3_ = getPotentialStartDateForEvent(_loc2_);
-                        if (_loc3_) {
-                            scheduleNewEvent(_loc2_, _loc3_);
-                            activeEvent.initialize();
-                        }
-                    }
-                }
+                // else if (canScheduleNewEvent()) {
+                // _loc2_ = getQualifiedEvent();
+                // if (_loc2_) {
+                // _loc3_ = getPotentialStartDateForEvent(_loc2_);
+                // if (_loc3_) {
+                // scheduleNewEvent(_loc2_, _loc3_);
+                // activeEvent.initialize();
+                // }
+                // }
+                // }
             }
             addUI();
+        }
+
+        /**
+         * Whether the player's active event is Monster Blitzkrieg or Creature Carnage. While it is,
+         * Wild Monster Invasions are hidden, as these are the only events for Town Hall 2-4.
+         */
+        public static function isLowTownHallEventActive():Boolean {
+            return isLowTownHallEvent(activeEvent);
+        }
+
+        private static function isLowTownHallEvent(event:ReplayableEvent):Boolean {
+            return event == ReplayableEventLibrary.MONSTER_BLITZKRIEG || event == ReplayableEventLibrary.BATTLE_TOADS;
+        }
+
+        /**
+         * Makes the active event the one the server's event calendar has running.
+         *
+         * The original client scheduled events for itself, per player (see canScheduleNewEvent).
+         * The server now sends the running events in the `activeevents` flag, and the player gets
+         * the highest priority one they qualify for. A start date that differs from the saved one
+         * is a new run of the event, which scheduleNewEvent resets. An event the player has already
+         * completed in this run is passed over, so the next one they qualify for is offered.
+         * Between Monster Blitzkrieg and Creature Carnage, the one already started in this run keeps
+         * its place, so a Town Hall upgrade that qualifies the player for Blitzkrieg doesn't take
+         * them out of a Carnage run (or the reverse).
+         */
+        private static function selectScheduledEvent():void {
+            var scheduled:Object = null;
+            var event:ReplayableEvent = null;
+            var selected:ReplayableEvent = null;
+            var startDate:Number = 0;
+            var isSelectedStarted:Boolean = false;
+
+            activeEvent = null;
+
+            for each (scheduled in GLOBAL._flags.activeevents) {
+                event = ReplayableEventLibrary.getEventByID(scheduled.id);
+
+                if (!event || !event.doesQualify())
+                    continue;
+
+                var isStartedThisRun:Boolean = event.startDate == scheduled.start;
+
+                if (isStartedThisRun && event.hasCompletedEvent)
+                    continue;
+
+                var isStartedSwap:Boolean = Boolean(selected) && isLowTownHallEvent(event) && isLowTownHallEvent(selected) && isStartedThisRun != isSelectedStarted;
+                var outranksSelected:Boolean = !selected || (isStartedSwap ? isStartedThisRun : event.priority > selected.priority);
+
+                if (outranksSelected) {
+                    selected = event;
+                    startDate = scheduled.start;
+                    isSelectedStarted = isStartedThisRun;
+                }
+            }
+
+            if (!selected)
+                return;
+
+            if (selected.startDate != startDate) {
+                scheduleNewEvent(selected, startDate);
+            }
+            else {
+                activeEvent = selected;
+            }
         }
 
         public static function updateDebugDate(param1:Number = 0):void {
@@ -85,6 +151,7 @@ package com.monsters.replayableEvents {
         private static function checkIfActiveEventIsFinished():void {
             var _loc1_:Message = null;
             if (Boolean(activeEvent) && (activeEvent.hasEventEnded || activeEvent.hasCompletedEvent)) {
+                var isCompleted:Boolean = activeEvent.hasCompletedEvent;
                 LOGGER.StatB({
                             "st1": "ERS",
                             "st2": activeEvent.name
@@ -94,13 +161,35 @@ package com.monsters.replayableEvents {
                     POPUPS.Push(new FrontPageGraphic(_loc1_));
                     _loc1_.viewed();
                 }
-                if (activeEvent.endDate - currentTime >= k_DURATION_STORE_IS_OPEN_AFTER_EVENT) {
+                // if (activeEvent.endDate - currentTime >= k_DURATION_STORE_IS_OPEN_AFTER_EVENT) {
+                var hasTimeLeft:Boolean = activeEvent.endDate - currentTime >= k_DURATION_STORE_IS_OPEN_AFTER_EVENT;
+                if (isCompleted || hasTimeLeft) {
                     if (_graphic) {
                         removeUI();
                     }
                     activeEvent = null;
+                    if (isCompleted) {
+                        offerNextEvent();
+                    }
                 }
             }
+        }
+
+        /**
+         * Offers the next event the player qualifies for straight after they complete one, so
+         * Creature Carnage follows Monster Blitzkrieg without waiting for the next base load.
+         */
+        private static function offerNextEvent():void {
+            if (!GLOBAL.isAtHome())
+                return;
+
+            selectScheduledEvent();
+
+            if (!activeEvent)
+                return;
+
+            activeEvent.initialize();
+            addUI();
         }
 
         public static function scheduleNewEvent(param1:ReplayableEvent, param2:Number):void {

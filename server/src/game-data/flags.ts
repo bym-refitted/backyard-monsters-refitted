@@ -1,16 +1,12 @@
 import { devConfig } from "../config/GameConfig.js";
-import { getActiveInvasion } from "../services/events/wmi/getActiveInvasion.js";
-import { setupInvasionEvent } from "../services/events/wmi/setupInvasionEvent.js";
-
-/**
- * Gets the current invasion flags.
- * These flags are used to determine the state of Wild Monster Invasion events.
- */
-const getInvasionFlags = () => {
-  const activeInvasion = getActiveInvasion();
-  const invasionPhases = setupInvasionEvent(activeInvasion).phases;
-  return { ...invasionPhases, activeInvasion };
-};
+import { getInvasionFlags } from "../services/events/wmi/getInvasionFlags.js";
+import { getReplayableEventFlags } from "../services/events/calendar/getReplayableEventFlags.js";
+import {
+  KRALLEN_AWARD_THRESHOLD,
+  KRALLEN_ROUND_DAYS,
+  KRALLEN_SPECIAL2_THRESHOLD,
+  KRALLEN_UPGRADE_THRESHOLD,
+} from "../config/KrallenConfig.js";
 
 /**
  * Configuration flags for game settings.
@@ -59,6 +55,7 @@ export const getFlags = () => ({
   event1: 1,
   event2: 0,
   ...getInvasionFlags(),
+  ...getReplayableEventFlags(),
   iframestart_override: 0,
   mushrooms: 1,
   chatwhitelist: "",
@@ -76,15 +73,14 @@ export const getFlags = () => ({
   autoban_validate_fail: 0,
   autoban_client: 0,
   yp_version: 2,
-  ers: 0, // Used for enabling canScheduleNewEvent() in ReplayableEventHandler.as on client
   krallen: 1,
   subscriptions: 1,
-  krallen_duration: 7,
   subscriptions_ab: 0,
   subscriptions_ab_admin: 0,
-  krallen_award_threshold: 250000000,
-  krallen_special1_award_threshold: 750000000,
-  krallen_special2_award_threshold: 7000000000,
+  krallen_duration: KRALLEN_ROUND_DAYS,
+  krallen_award_threshold: KRALLEN_AWARD_THRESHOLD,
+  krallen_special1_award_threshold: KRALLEN_UPGRADE_THRESHOLD,
+  krallen_special2_award_threshold: KRALLEN_SPECIAL2_THRESHOLD,
   saveicon: 1,
   event3start: 1364313600,
   event3end: 1364832000,

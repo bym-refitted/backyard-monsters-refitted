@@ -14,6 +14,8 @@ import { academyHandler } from "./handlers/academyHandler.js";
 import { BaseType } from "../../../enums/Base.js";
 import { permissionErr, saveFailureErr } from "../../../errors/errors.js";
 import { attackLootHandler } from "./handlers/attackLootHandler.js";
+import { krallenHandler } from "./handlers/krallenHandler.js";
+import { addKrallenLoot } from "../../../services/events/krallen/krallenLoot.js";
 import { defenderLootHandler } from "./handlers/defenderLootHandler.js";
 import { monsterUpdateHandler } from "./handlers/monsterUpdateHandler.js";
 import { validateSave } from "../../../scripts/anticheat/anticheat.js";
@@ -30,6 +32,9 @@ import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { calculateBaseLevel } from "../../../services/base/calculateBaseLevel.js";
 import { MR1_TRIBE_IDS } from "../../../game-data/tribes/v1/index.js";
 import { scaledMR1Tribes } from "../../../services/maproom/v1/scaledMR1Tribes.js";
+import { lowersTownHall } from "../../../services/base/lowersTownHall.js";
+import { addsSpurtzCannons } from "../../../services/events/replayable/spurtzRewards.js";
+import { mergeSavedRewards } from "../../../services/base/mergeSavedRewards.js";
 
 /**
  * Controller responsible for saving the user's base data.
@@ -69,6 +74,16 @@ export const baseSave: KoaController = async (ctx) => {
   if (!isOwner && baseSave.attackid === 0) throw permissionErr();
 
   await validateSave(user, baseSave, body);
+
+  const isOwnMainYard = isOwner && baseSave.type === BaseType.MAIN;
+  
+  const { buildingdata: storedBuildings, rewards } = baseSave;
+  const savedBuildings = saveData.buildingdata;
+
+  const losesTownHall = isOwnMainYard && lowersTownHall(storedBuildings, savedBuildings);
+  const exceedsSpurtzLimit = isOwnMainYard && addsSpurtzCannons(storedBuildings, savedBuildings, rewards);
+
+  if (losesTownHall || exceedsSpurtzLimit) throw saveFailureErr();
 
   const storedHealthData = baseSave.buildinghealthdata;
 
@@ -133,6 +148,16 @@ export const baseSave: KoaController = async (ctx) => {
         }
         break;
 
+      case SaveKeys.KRALLEN:
+        krallenHandler(saveData.krallen, baseSave);
+        break;
+
+      case SaveKeys.REWARDS:
+        if (!value) break;
+
+        baseSave.rewards = mergeSavedRewards(baseSave.rewards, JSON.parse(value));
+        break;
+
       default:
         if (value) {
           const save = baseSave as unknown as Record<string, unknown>;
@@ -170,6 +195,8 @@ export const baseSave: KoaController = async (ctx) => {
     if (saveData.attackloot) {
       attackLootHandler(saveData.attackloot, userSave);
     }
+
+    addKrallenLoot(userSave, saveData);
 
     if (saveData.resources) {
       const lootTarget = outpostOwnerSave ?? baseSave;

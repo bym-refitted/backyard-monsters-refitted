@@ -35,6 +35,8 @@ import { resetPassword } from "./controllers/auth/resetPassword.js";
 import { changeUsername } from "./controllers/auth/changeUsername.js";
 import { getAccount } from "./controllers/auth/getAccount.js";
 import { updateSettings } from "./controllers/auth/updateSettings.js";
+import { updateRadioAlerts } from "./controllers/auth/updateRadioAlerts.js";
+import { unsubscribe } from "./controllers/radio/unsubscribe.js";
 
 import { baseLoad } from "./controllers/base/load/baseLoad.js";
 import { baseSave } from "./controllers/base/save/baseSave.js";
@@ -84,6 +86,13 @@ import { removeFriend } from "./controllers/friends/removeFriend.js";
 import { sendGift } from "./controllers/gifts/sendGift.js";
 
 import { wildMonsterInvasion } from "./controllers/events/wildMonsterInvasion.js";
+import { openHalloweenPumpkin } from "./controllers/events/halloween.js";
+import {
+  copyReplayableEventBase,
+  getReplayableEventScore,
+  loadEventBases,
+  updateReplayableEventScore,
+} from "./controllers/events/replayableEvent.js";
 import { recordDebugData } from "./controllers/debug/recordDebugData.js";
 
 import { createAlliance } from "./controllers/alliance/createAlliance.js";
@@ -114,7 +123,7 @@ router.post("/init", logRequest, init);
 router.get("/connection", (ctx) => (ctx.status = Status.OK));
 
 /**  ────────────────────────────────────────────────
-* 📦 Auth
+* 📦 Account & Auth
 * ──────────────────────────────────────────────── */
 router.post("/api/:apiVersion/player/getinfo", apiVersion, loginLimiter, logRequest, login);
 router.post("/api/:apiVersion/player/logout", apiVersion, verifyUserAuth, logRequest, logout);
@@ -125,6 +134,13 @@ router.get("/api/:apiVersion/supportedLangs", apiVersion, logRequest, supportedL
 router.get("/api/:apiVersion/player/account", apiVersion, verifyUserAuth, getAccount);
 router.post("/api/:apiVersion/player/changeusername", apiVersion, verifyUserAuth, changeUsernameLimiter, logRequest, changeUsername);
 router.post("/api/:apiVersion/player/settings", apiVersion, verifyUserAuth, logRequest, updateSettings);
+
+/**  ────────────────────────────────────────────────
+* 📦 Mail
+* ──────────────────────────────────────────────── */
+router.post("/api/:apiVersion/player/radio", apiVersion, verifyUserAuth, logRequest, updateRadioAlerts);
+router.get("/radio/unsubscribe", unsubscribe);
+router.post("/radio/unsubscribe", unsubscribe);
 
 /**  ────────────────────────────────────────────────
 * 📦 Base
@@ -227,13 +243,38 @@ router.post("/alliance/promotemember", verifyUserAuth, logRequest, promoteMember
 router.post("/alliance/changerelationship", verifyUserAuth, logRequest, changeRelationship);
 
 /**  ────────────────────────────────────────────────
-* 📦 Events
+* 📦 Events - Replayable
+* ──────────────────────────────────────────────── */
+router.post("/api/:apiVersion/bm/event/loadbases", apiVersion, verifyUserAuth, logRequest, loadEventBases);
+router.post("/api/:apiVersion/bm/event/updatescore", apiVersion, verifyUserAuth, logRequest, updateReplayableEventScore);
+router.post("/api/:apiVersion/bm/event/geteventscore", apiVersion, verifyUserAuth, logRequest, getReplayableEventScore);
+
+/**  ────────────────────────────────────────────────
+* 📦 Events - Wild Monster Invasion
 * ──────────────────────────────────────────────── */
 router.get("/api/:apiVersion/events/wmi", apiVersion, logRequest, wildMonsterInvasion);
+
+/**  ────────────────────────────────────────────────
+* 📦 Events - Brukkarg War
+* ──────────────────────────────────────────────── */
+router.post("/api/:apiVersion/bm/event/copybase", apiVersion, verifyUserAuth, logRequest, copyReplayableEventBase);
+
+/**  ────────────────────────────────────────────────
+* 📦 Events - Halloween
+* ──────────────────────────────────────────────── */
+router.post("/api/:apiVersion/bm/event/halloween/open", apiVersion, verifyUserAuth, logRequest, openHalloweenPumpkin);
 
 /**  ────────────────────────────────────────────────
 * 📦 Debug
 * ──────────────────────────────────────────────── */
 router.post("/api/:apiVersion/player/recorddebugdata", apiVersion, debugDataLimiter, recordDebugData);
+
+/**  ────────────────────────────────────────────────
+* 📦 Unused (Archived) - called by the original client, not used by Refitted
+* ──────────────────────────────────────────────── */
+
+router.post("/api/:apiVersion/bm/event/startevent", apiVersion, verifyUserAuth, (ctx) => (ctx.body = { error: 0 }));
+router.post("/api/:apiVersion/bm/event/resetevent", apiVersion, verifyUserAuth, (ctx) => (ctx.body = { error: 0 }));
+router.post("/api/:apiVersion/bm/event/emailoptin", apiVersion, verifyUserAuth, (ctx) => (ctx.body = { error: 0 }));
 
 export default router;

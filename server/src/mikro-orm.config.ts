@@ -1,4 +1,5 @@
 import path from "path";
+import { existsSync } from "fs";
 
 import { defineConfig } from "@mikro-orm/postgresql";
 import { Migrator } from "@mikro-orm/migrations";
@@ -24,6 +25,7 @@ import { AllianceStats } from "./database/models/alliancestats.view.js";
 import { ApiConsumer } from "./database/models/apiconsumer.model.js";
 import { Friendship } from "./database/models/friendship.model.js";
 import { Gift } from "./database/models/gift.model.js";
+import { Event } from "./database/models/event.model.js";
 import { BaseUpdate } from "./database/models/baseupdate.model.js";
 import { NeighbourAttack } from "./database/models/neighbourattack.model.js";
 import { NeighbourLink } from "./database/models/neighbourlink.model.js";
@@ -59,7 +61,12 @@ const entities = [
   NeighbourAttack,
   NeighbourLink,
   NeighbourCandidate,
+  Event,
 ];
+
+const envFile = path.resolve(import.meta.dirname, "../.env");
+
+if (!process.env.DB_NAME && existsSync(envFile)) process.loadEnvFile(envFile);
 
 /**
  * Configuration for MikroORM.

@@ -51,6 +51,11 @@ package com.monsters.replayableEvents.monsterInvasion {
         }
 
         protected function endWave():void {
+            var hasGroupsToSend:Boolean = this._internalWaveIndex < this._curSend.length;
+
+            if (hasGroupsToSend)
+                return;
+
             var _loc3_:int = 0;
             var _loc5_:BFOUNDATION = null;
             var _loc1_:int = 0;
@@ -176,6 +181,7 @@ package com.monsters.replayableEvents.monsterInvasion {
             this._isActive = false;
             this._curSend = [];
             this._internalWaveIndex = 0;
+            this._waitTimer = 0;
             this._currentAttackers = [];
             WMATTACK.setEnd();
         }
@@ -231,6 +237,9 @@ package com.monsters.replayableEvents.monsterInvasion {
         }
 
         override public function pressedActionButton():void {
+            if (hasEventEnded)
+                return;
+
             this.setupNextWave();
             ++this._numAttempts;
             LOGGER.StatB({

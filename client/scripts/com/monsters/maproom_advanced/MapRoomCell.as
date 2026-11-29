@@ -166,6 +166,7 @@ package com.monsters.maproom_advanced {
                 };
             this.testAllianceIDs = [1, 2, 3, 102, 111];
             super();
+            
             addEventListener(Event.ADDED, this.InvalidateVisibilityStructure);
             addEventListener(Event.REMOVED, this.InvalidateVisibilityStructure);
             mc.mcPlayer.stop();
@@ -1029,11 +1030,29 @@ package com.monsters.maproom_advanced {
             this._visibilityViewport = null;
             removeEventListener(Event.ADDED, this.InvalidateVisibilityStructure);
             removeEventListener(Event.REMOVED, this.InvalidateVisibilityStructure);
+            this.StopTimelines();
             mc.mcHit.removeEventListener(MouseEvent.MOUSE_OVER, this.Over);
             mc.mcHit.removeEventListener(MouseEvent.MOUSE_OUT, this.Out);
             mc.mcHit.removeEventListener(MouseEvent.MOUSE_UP, this.Click);
             this._allianceID = 0;
             this._alliance = null;
+        }
+
+        internal function StopTimelines():void {
+            StopChildTimelines(this);
+        }
+
+        private static function StopChildTimelines(object:DisplayObject):void {
+            var clip:MovieClip = object as MovieClip;
+            if (clip) {
+                clip.stop();
+            }
+            var container:DisplayObjectContainer = object as DisplayObjectContainer;
+            if (container && !(container is Loader)) {
+                for (var i:int = 0; i < container.numChildren; i++) {
+                    StopChildTimelines(container.getChildAt(i));
+                }
+            }
         }
 
         private function SecureMonsterData():void {

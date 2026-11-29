@@ -59,12 +59,17 @@ package com.monsters.replayableEvents.attackDefend {
         override protected function onInitialize():void {
             super.onInitialize();
             ReplayableEventHandler.callServerMethod("loadbases", [["eventid", _id]], this.loadedBaseList);
+            ReplayableEventHandler.callServerMethod("geteventscore", [["eventid", _id]], this.serverScoreCallback);
         }
 
         override public function pressedActionButton():void {
             var _loc1_:Boolean = false;
             var _loc2_:String = null;
             var _loc3_:uint = 0;
+
+            if (hasEventEnded)
+                return;
+
             if (!this.readyToAttackNextYard()) {
                 setupNextWave();
                 ++_numAttempts;

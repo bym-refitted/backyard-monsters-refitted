@@ -1,6 +1,7 @@
 package {
     import com.monsters.debug.Console;
     import flash.events.*;
+    import flash.geom.Rectangle;
     import flash.text.TextFieldAutoSize;
 
     public class MESSAGE extends MESSAGE_CLIP {
@@ -48,11 +49,31 @@ package {
             tMessage.y = mcBG.y + 20;
             bAction.y = mcBG.y + mcBG.height - 45;
             bAction2.y = mcBG.y + mcBG.height - 45;
+
+            if (param2 && param5) {
+                this.LayOutButtonPair();
+            }
+
             GLOBAL.BlockerAdd(GLOBAL._layerTop);
             this._mc = GLOBAL._layerTop.addChild(this) as MESSAGE_CLIP;
             this._mc.Center();
             this._mc.ScaleUp();
             return this;
+        }
+
+        /**
+         * Places bAction and bAction2 side by side, centred under the message, with bAction on the left.
+         * They start at different spots in the MESSAGE_CLIP symbol, so they are positioned from their
+         * bounds rather than nudged apart from where the symbol left them.
+         */
+        private function LayOutButtonPair():void {
+            var gap:int = 20;
+            var background:Rectangle = mcBG.getBounds(this);
+            var first:Rectangle = bAction.getBounds(this);
+            var second:Rectangle = bAction2.getBounds(this);
+            var left:Number = background.x + (background.width - (first.width + gap + second.width)) * 0.5;
+            bAction.x += left - first.x;
+            bAction2.x += left + first.width + gap - second.x;
         }
 
         public function Action(param1:MouseEvent):void {

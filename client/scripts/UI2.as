@@ -1,6 +1,7 @@
 package {
     import com.cc.tests.ABTest;
     import com.monsters.chat.Chat;
+    import com.monsters.replayableEvents.ReplayableEventHandler;
     import com.monsters.ui.*;
     import flash.display.MovieClip;
     import flash.display.StageDisplayState;
@@ -320,14 +321,15 @@ package {
                         var isWMI1Active:Boolean = activeEvent == SPECIALEVENT_WM1 && (SPECIALEVENT_WM1.invasionpop == 4 || SPECIALEVENT_WM1.invasionpop == 5);
                         var isWMI2Active:Boolean = activeEvent == SPECIALEVENT && SPECIALEVENT.invasionpop == 4;
                         var isEventActive:Boolean = isWMI1Active || isWMI2Active;
+                        var isHiddenByLowTownHallEvent:Boolean = ReplayableEventHandler.isLowTownHallEventActive();
 
-                        if (!activeEvent || (activeEvent == SPECIALEVENT && SPECIALEVENT.GetTimeUntilEnd() < 0) ||
+                        if (!activeEvent || isHiddenByLowTownHallEvent || (activeEvent == SPECIALEVENT && SPECIALEVENT.GetTimeUntilEnd() < 0) ||
                                 (activeEvent == SPECIALEVENT_WM1 && (SPECIALEVENT_WM1.GetTimeUntilEnd() < 0 || SPECIALEVENT_WM1.wave > SPECIALEVENT_WM1.numWaves || SPECIALEVENT_WM1.invasionpop == 4 && SPECIALEVENT_WM1.wave > SPECIALEVENT_WM1.BONUSWAVE2))) {
                             if (Boolean(_top.mcSpecialEvent) && _top.mcSpecialEvent.visible) {
                                 _top.mcSpecialEvent.visible = false;
                             }
                             SPECIALEVENT.updateNextWaveUI(); // This will hide all nextwave UIs
-                            if (activeEvent == SPECIALEVENT_WM1 && SPECIALEVENT_WM1.GetTimeUntilEnd() < 0 && SPECIALEVENT_WM1.GetTimeUntilEnd() > -86400 && GLOBAL.StatGet("wmi_end") == 0) {
+                            if (!isHiddenByLowTownHallEvent && activeEvent == SPECIALEVENT_WM1 && SPECIALEVENT_WM1.GetTimeUntilEnd() < 0 && SPECIALEVENT_WM1.GetTimeUntilEnd() > -86400 && GLOBAL.StatGet("wmi_end") == 0) {
                                 SPECIALEVENT_WM1.ShowEventEndPopup();
                             }
                         }
@@ -369,7 +371,9 @@ package {
                         else if (isBuildMode && isMainYard && isAllowedPlatform) {
                             // This section handles pre-event timing for both WM1 and WM2
                             if (activeEvent == SPECIALEVENT_WM1) {
-                                if (SPECIALEVENT_WM1.invasionpop != 1) {
+                                // if (SPECIALEVENT_WM1.invasionpop != 1) {
+                                var isWMI1CountingDown:Boolean = SPECIALEVENT_WM1.invasionpop >= 1 && SPECIALEVENT_WM1.invasionpop <= 3;
+                                if (isWMI1CountingDown) {
                                     if (!_top.mcSpecialEvent.visible) {
                                         _top.mcSpecialEvent.visible = true;
                                     }
@@ -396,7 +400,9 @@ package {
                                 }
                             }
                             else if (activeEvent == SPECIALEVENT) {
-                                if (SPECIALEVENT.invasionpop >= 0 && SPECIALEVENT.invasionpop <= 3) {
+                                // if (SPECIALEVENT.invasionpop >= 0 && SPECIALEVENT.invasionpop <= 3) {
+                                var isWMI2CountingDown:Boolean = SPECIALEVENT.invasionpop >= 1 && SPECIALEVENT.invasionpop <= 3;
+                                if (isWMI2CountingDown) {
                                     if (!_top.mcSpecialEvent.visible) {
                                         _top.mcSpecialEvent.visible = true;
                                     }
@@ -587,6 +593,7 @@ package {
             _loc2_.letterSpacing = -11;
             if (!_debugWarningTxt) {
                 _debugWarningTxt = new TextField();
+                _debugWarningTxt.cacheAsBitmap = true;
             }
             _debugWarningTxt.mouseEnabled = false;
             _debugWarningTxt.alpha = 0.8;

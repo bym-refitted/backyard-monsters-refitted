@@ -8,8 +8,11 @@ import { BigIntType, type Opt, PrimaryKeyProp, UniqueConstraintViolationExceptio
 import type { AttackDetails } from "../../controllers/base/load/modes/baseModeAttack.js";
 import type { Stats } from "../../services/events/wmi/invasionUtils.js";
 import type { ChampionData } from "../../schemas/ChampionSchema.js";
+import type { KrallenStoredData } from "../../schemas/KrallenSchema.js";
 import type { JsonObject } from "../../types/JsonObject.js";
+import type { StoredBuildings } from "../../types/StoredBuildings.js";
 import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
+import type { RewardsData } from "../../types/RewardData.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import type { PostgresEM } from "../../types/PostgresEM.js";
 
@@ -273,7 +276,7 @@ export class Save {
 
   @FrontendKey
   @Property({ columnType: "jsonb", nullable: true })
-  researchdata?: JsonObject | null = {};
+  researchdata?: StoredBuildings | null = {};
 
   @FrontendKey
   @Property({ columnType: "jsonb", nullable: true })
@@ -285,7 +288,7 @@ export class Save {
 
   @FrontendKey
   @Property({ columnType: "jsonb", nullable: true })
-  rewards?: JsonObject | null = {};
+  rewards?: RewardsData | null = {};
 
   @FrontendKey
   @Property({ columnType: "jsonb", nullable: true })
@@ -345,7 +348,7 @@ export class Save {
 
   @FrontendKey
   @Property({ columnType: "jsonb", type: "json", nullable: true })
-  krallen?: JsonObject | null = null;
+  krallen?: Partial<KrallenStoredData> | null = null;
 
   @FrontendKey
   @Property({ columnType: "jsonb", nullable: true })

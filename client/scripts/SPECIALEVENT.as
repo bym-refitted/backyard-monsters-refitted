@@ -1,5 +1,6 @@
 package {
     import com.cc.utils.SecNum;
+    import com.monsters.replayableEvents.ReplayableEventHandler;
     import com.monsters.managers.InstanceManager;
     import com.monsters.monsters.champions.ChampionBase;
     import com.monsters.ui.UI_BOTTOM;
@@ -40,7 +41,8 @@ package {
 
         private static var _knownFlag:int = -1;
 
-        public static var _whatsNewComplete:Boolean = false;
+        // public static var _whatsNewComplete:Boolean = false;
+        public static var _whatsNewComplete:Boolean = true;
 
         private static const ACTIVE_OVERRIDE:Boolean = false;
 
@@ -1647,15 +1649,21 @@ package {
             UI2._warning.Update("<font size=\"26\">" + _loc1_ + "</font>");
         }
 
+        /**
+         * Resets the per-monster wave powerups and levels. The original loops only reassigned
+         * the loop variable, so event powerups leaked onto later non-event enemy monsters.
+         */
         public static function ClearWildMonsterPowerups():void {
-            var _loc1_:int = 0;
-            var _loc2_:int = 0;
-            for each (_loc1_ in GLOBAL._wmCreaturePowerups) {
-                _loc1_ = 0;
-            }
-            for each (_loc2_ in GLOBAL._wmCreatureLevels) {
-                _loc2_ = 0;
-            }
+            // var _loc1_:int = 0;
+            // var _loc2_:int = 0;
+            // for each (_loc1_ in GLOBAL._wmCreaturePowerups) {
+            //     _loc1_ = 0;
+            // }
+            // for each (_loc2_ in GLOBAL._wmCreatureLevels) {
+            //     _loc2_ = 0;
+            // }
+            GLOBAL._wmCreaturePowerups = new Array();
+            GLOBAL._wmCreatureLevels = new Array();
         }
 
         public static function Tick():void {
@@ -1750,6 +1758,9 @@ package {
             if (!BASE.isMainYard) {
                 return false;
             }
+            if (ReplayableEventHandler.isLowTownHallEventActive()) {
+                return false;
+            }
             if (ACTIVE_OVERRIDE) {
                 return true;
             }
@@ -1780,6 +1791,9 @@ package {
 
         public static function FlagChanged():void {
             if (!_whatsNewComplete) {
+                return;
+            }
+            if (ReplayableEventHandler.isLowTownHallEventActive()) {
                 return;
             }
             if (GLOBAL.mode != GLOBAL.e_BASE_MODE.BUILD || !BASE.isMainYard || TUTORIAL._stage <= 200 || GLOBAL._sessionCount < 5) {
