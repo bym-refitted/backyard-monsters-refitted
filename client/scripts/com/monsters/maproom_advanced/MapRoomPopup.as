@@ -17,6 +17,14 @@ package com.monsters.maproom_advanced {
 
     internal class MapRoomPopup extends MapRoomPopup_CLIP {
 
+        private var _windowBounds:Rectangle;
+
+        private var _gridOrigin:Point;
+
+        private var _panOffset:Point = new Point();
+
+        private var _hexCenter:Point;
+
         private var _recycleBounds:Rectangle;
 
         private var _cellContainer:MovieClip;
@@ -100,12 +108,8 @@ package com.monsters.maproom_advanced {
             return bounds;
         }
 
-        public function MapRoomPopup() {
-            var i:int;
-            this._sortArray = [];
-            super();
-            this._fullScreen = GLOBAL.isFullScreen;
-            var bounds:Rectangle = getWindowBounds(GLOBAL._ROOT.stage.stageWidth, GLOBAL.GetGameHeight(), this._fullScreen, GLOBAL._SCREENCENTER);
+        private function applyWindowBounds(bounds:Rectangle):void {
+            _windowBounds = bounds;
             var sidebarWidth:int = this._fullScreen ? 175 : 170;
             mcFrame2.x = bounds.x;
             mcFrame2.y = bounds.y;
@@ -121,11 +125,27 @@ package com.monsters.maproom_advanced {
             mcBuffHolder.y = mcMask.y + (this._fullScreen ? 28 : 30);
             mcInfo.x = mcFrame2.x + 20;
             mcInfo.y = mcFrame2.y + 270;
-            mcInfo.visible = false;
-            // (mcFrame as frame1).Setup(true,true,true,0,0);
-            // (mcFrame2 as frame).Setup(false);
+            bHome.x = mcFrame2.x + 20;
+            bHome.y = mcFrame2.y + 200;
+            bJump.x = mcFrame2.x + 80;
+            bJump.y = bHome.y;
+            bBookmarks.x = bHome.x;
+            bBookmarks.y = mcFrame2.y + 235;
+            for (var i:int = 1; i <= 4; i++) {
+                this["mcR" + i].x = mcFrame2.x + 20;
+                this["mcR" + i].y = mcFrame2.y + 18 + (i - 1) * 36;
+            }
+            mcOutposts.x = mcFrame2.x + 20;
+            mcOutposts.y = mcFrame2.y + 162;
+        }
+
+        public function MapRoomPopup() {
+            super();
+            this._fullScreen = GLOBAL.isFullScreen;
+            applyWindowBounds(getWindowBounds(GLOBAL._ROOT.stage.stageWidth, GLOBAL.GetGameHeight(), _fullScreen, GLOBAL._SCREENCENTER));
             mcFrame.Setup(true, true, true, 0, 0);
             mcFrame2.Setup(false);
+            mcInfo.visible = false;
             mcMask.mcMask.mouseEnabled = false;
             this._bubble = new bubblepopup3();
             this._popupInfoMine = new PopupInfoMine();
@@ -152,18 +172,12 @@ package com.monsters.maproom_advanced {
                 };
                 this.bHome.addEventListener(MouseEvent.CLICK, this._onHomeClick);
                 this.bHome.buttonMode = true;
-                this.bHome.x = mcFrame2.x + 20;
-                this.bHome.y = mcFrame2.y + 200;
                 this.bJump.SetupKey("btn_jump");
                 this.bJump.addEventListener(MouseEvent.CLICK, this.JumpPopupShow);
                 this.bJump.buttonMode = true;
-                this.bJump.x = mcFrame2.x + 80;
-                this.bJump.y = mcFrame2.y + 200;
                 this.bBookmarks.SetupKey("btn_bookmarks");
                 this.bBookmarks.addEventListener(MouseEvent.CLICK, this.ShowBookmarkMenu);
                 this.bBookmarks.buttonMode = true;
-                this.bBookmarks.x = mcFrame2.x + 20;
-                this.bBookmarks.y = mcFrame2.y + 235;
                 this.UpdateResourceDisplay();
             }
             else {
@@ -174,8 +188,6 @@ package com.monsters.maproom_advanced {
                 this.bBookmarks.addEventListener(MouseEvent.CLICK, this._onViewOnlyBookmarkClick);
                 this.bBookmarks.buttonMode = true;
                 this.bBookmarks.Enabled = true;
-                this.bBookmarks.x = mcFrame2.x + 20;
-                this.bBookmarks.y = mcFrame2.y + 235;
                 this.bHome.visible = false;
                 this.bJump.visible = false;
                 this.HideResourceDisplay();
@@ -189,15 +201,15 @@ package com.monsters.maproom_advanced {
             }
             mcInfo.labelStatus.htmlText = "<b>" + KEYS.Get("label_status") + "</b>";
             mcInfo.labelLocation.htmlText = "<b>" + KEYS.Get("label_location") + "</b>";
-            this.GenerateCells(MapRoom._homePoint);
-            this._sortArray.sortOn("depth", Array.NUMERIC);
-            i = 0;
-            while (i < this._sortArray.length) {
-                if (this._cellContainer.getChildIndex(this._sortArray[i]) != i) {
-                    this._cellContainer.setChildIndex(this._sortArray[i], i);
-                }
-                i++;
-            }
+            _fallbackHomeCell = new MapRoomCell();
+            _fallbackHomeCell.StopTimelines();
+            _fallbackHomeCell.X = GLOBAL._mapHome.x;
+            _fallbackHomeCell.Y = GLOBAL._mapHome.y;
+            var hex:Rectangle = _fallbackHomeCell.mc.mcHit.getBounds(_fallbackHomeCell);
+            _hexCenter = new Point(hex.x + hex.width / 2, hex.y + hex.height / 2);
+            _cellContainer = new MovieClip();
+            _cellLookup = {};
+            layoutCells(MapRoom._homePoint);
             this._cellContainer.addEventListener(MouseEvent.MOUSE_DOWN, this.ContainerClick);
             GLOBAL._ROOT.stage.addEventListener(MouseEvent.MOUSE_UP, this.ContainerRelease);
             this.mcMask.mcBG.addChild(this._cellContainer);
@@ -255,8 +267,6 @@ package com.monsters.maproom_advanced {
             var _loc2_:int = 0;
             var _loc1_:int = 1;
             while (_loc1_ < 5) {
-                this["mcR" + _loc1_].x = mcFrame2.x + 20;
-                this["mcR" + _loc1_].y = mcFrame2.y + 18 + (_loc1_ - 1) * 36;
                 this["mcR" + _loc1_].tR.htmlText = GLOBAL.FormatNumber(GLOBAL._resources["r" + _loc1_].Get());
                 _loc2_ = int(100 / GLOBAL._resources["r" + _loc1_ + "max"] * GLOBAL._resources["r" + _loc1_].Get());
                 if (_loc2_ > 90) {
@@ -265,8 +275,6 @@ package com.monsters.maproom_advanced {
                 this["mcR" + _loc1_].mcBar.width = _loc2_;
                 _loc1_++;
             }
-            mcOutposts.x = mcFrame2.x + 20;
-            mcOutposts.y = mcFrame2.y + 162;
             mcOutposts.tR.htmlText = GLOBAL._mapOutpost.length + " " + KEYS.Get("newmap_outposts");
         }
 
@@ -458,6 +466,7 @@ package com.monsters.maproom_advanced {
         }
 
         public function Cleanup():void {
+            removeEventListener(Event.ENTER_FRAME, resizeWindow);
             var i:int = 0;
             this.HideBookmarkMenu();
 
@@ -589,95 +598,83 @@ package com.monsters.maproom_advanced {
         }
 
         public function JumpTo(param1:Point):void {
-            this.mcMask.mcBG.removeChild(this._cellContainer);
-            this.GenerateCells(param1);
-            this._sortArray.sortOn("depth", Array.NUMERIC);
-            var _loc2_:int = 0;
-            while (_loc2_ < this._sortArray.length) {
-                if (this._cellContainer.getChildIndex(this._sortArray[_loc2_]) != _loc2_) {
-                    this._cellContainer.setChildIndex(this._sortArray[_loc2_], _loc2_);
-                }
-                _loc2_++;
-            }
-            this._cellContainer.addEventListener(MouseEvent.MOUSE_DOWN, this.ContainerClick);
-            GLOBAL._ROOT.stage.addEventListener(MouseEvent.MOUSE_UP, this.ContainerRelease);
-            this.mcMask.mcBG.addChild(this._cellContainer);
+            layoutCells(param1);
             this.Update();
         }
 
-        private function GenerateCells(target:Point):void {
-            var cellIndex:int = 0;
-            if (this._cellContainer) {
-                while (this._cellContainer.numChildren > 0) {
-                    this._cellContainer.removeChildAt(0);
-                }
-                this._cellContainer.removeEventListener(MouseEvent.MOUSE_DOWN, this.ContainerClick);
-                this._cellContainer.removeEventListener(MouseEvent.MOUSE_MOVE, this.ContainerMove);
-                GLOBAL._ROOT.stage.removeEventListener(MouseEvent.MOUSE_UP, this.ContainerRelease);
-                if (this._cellContainer.parent) {
-                    this._cellContainer.parent.removeChild(this._cellContainer);
-                }
-                this._cellContainer = null;
-            }
-            if (this._cells) {
-                cellIndex = int(this._cells.length - 1);
-                while (cellIndex >= 0) {
-                    this._cells[cellIndex].Cleanup();
-                    delete this._cells[cellIndex];
-                    cellIndex--;
-                }
-            }
-            this._cells = [];
-            this._cellContainer = new MovieClip();
-            this._sortArray = [];
-            this._cellLookup = {};
-            // The terrain layer has its own authored scale. Measure in the same space as the cells.
+        private function layoutCells(target:Point = null):Boolean {
             var viewport:Rectangle = mcMask.mcMask.getBounds(mcMask.mcBG);
-            var columnStep:Number = this._cellWidth * 0.75;
-            // Two spare columns and three rows on each side cover staggered hexes and raised terrain.
-            // Recycle an even number of columns so each hex keeps its vertical stagger.
-            this._cellCountX = 2 * Math.ceil(viewport.width / (2 * columnStep)) + 4;
-            this._cellCountY = Math.ceil(viewport.height / this._cellHeight) + 6;
-            var middleColumn:int = int(this._cellCountX / 2);
-            var middleRow:int = int(this._cellCountY / 2);
-            for (var column:int = 0; column < this._cellCountX; column++) {
-                var worldX:int = (target.x + column - middleColumn + MapRoom._mapWidth) % MapRoom._mapWidth;
-                var stagger:Number = ((worldX & 1) - (int(target.x) & 1)) * this._cellHeight / 2;
-                for (var row:int = 0; row < this._cellCountY; row++) {
-                    var mapRoomCell:MapRoomCell = new MapRoomCell();
-                    mapRoomCell.X = worldX;
-                    mapRoomCell.Y = (target.y + row - middleRow + MapRoom._mapHeight) % MapRoom._mapHeight;
-                    mapRoomCell.x = (column - middleColumn) * columnStep;
-                    mapRoomCell.y = (row - middleRow) * this._cellHeight + stagger;
-                    mapRoomCell.cacheAsBitmap = true;
-                    mapRoomCell.mc.gotoAndStop(1);
-                    mapRoomCell.mc.mcPlayer.visible = false;
-                    if (column == middleColumn && row == middleRow) {
-                        var hex:Rectangle = mapRoomCell.mc.mcHit.getBounds(mapRoomCell);
-                        this._cellContainer.x = viewport.x + viewport.width / 2 - (hex.x + hex.width / 2);
-                        this._cellContainer.y = viewport.y + viewport.height / 2 - (hex.y + hex.height / 2);
+            var centerX:Number = viewport.x + viewport.width / 2 - _hexCenter.x;
+            var centerY:Number = viewport.y + viewport.height / 2 - _hexCenter.y;
+            var columnStep:Number = _cellWidth * 0.75;
+            var columns:int = 2 * Math.ceil(viewport.width / (2 * columnStep)) + 4;
+            var rows:int = Math.ceil(viewport.height / _cellHeight) + 6;
+            if (target) {
+                _gridOrigin = target.clone();
+                _panOffset.x = _panOffset.y = 0;
+            }
+            _cellContainer.x = centerX + _panOffset.x;
+            _cellContainer.y = centerY + _panOffset.y;
+            var width:Number = columns * columnStep;
+            var height:Number = rows * _cellHeight;
+            _recycleBounds = new Rectangle(centerX - width / 2, centerY - height / 2, width, height);
+            if (!target && columns == _cellCountX && rows == _cellCountY)
+                return false;
+            _cellCountX = columns;
+            _cellCountY = rows;
+
+            // Fill the same half-open bounds that Update() uses for tile recycling.
+            var previous:Object = _cellLookup;
+            _cellLookup = {};
+            _cells = [];
+            var firstColumn:int = Math.ceil((_recycleBounds.left - _cellContainer.x) / columnStep);
+            for (var column:int = firstColumn; column < firstColumn + columns; column++) {
+                var worldX:int = (int(_gridOrigin.x) + column) % MapRoom._mapWidth;
+                if (worldX < 0)
+                    worldX += MapRoom._mapWidth;
+                var stagger:Number = ((worldX & 1) - (int(_gridOrigin.x) & 1)) * _cellHeight / 2;
+                var firstRow:int = Math.ceil((_recycleBounds.top - _cellContainer.y - stagger) / _cellHeight);
+                for (var row:int = firstRow; row < firstRow + rows; row++) {
+                    var worldY:int = (int(_gridOrigin.y) + row) % MapRoom._mapHeight;
+                    if (worldY < 0)
+                        worldY += MapRoom._mapHeight;
+                    var key:int = worldX * 10000 + worldY;
+                    var cell:MapRoomCell = previous[key];
+                    if (cell) {
+                        delete previous[key];
                     }
-                    this._cells.push(mapRoomCell);
-                    mapRoomCell.depth = mapRoomCell.y * 1000 + mapRoomCell.x;
-                    this._sortArray.push(mapRoomCell);
-                    this._cellContainer.addChild(mapRoomCell);
-                    this._cellLookup[mapRoomCell.X * 10000 + mapRoomCell.Y] = mapRoomCell;
+                    else {
+                        cell = new MapRoomCell();
+                        cell.X = worldX;
+                        cell.Y = worldY;
+                        cell.cacheAsBitmap = true;
+                        cell.mc.gotoAndStop(1);
+                        cell.mc.mcPlayer.visible = false;
+                        _cellContainer.addChild(cell);
+                    }
+                    cell.x = column * columnStep;
+                    cell.y = row * _cellHeight + stagger;
+                    cell.depth = cell.y * 1000 + cell.x;
+                    _cells.push(cell);
+                    _cellLookup[key] = cell;
                 }
             }
-            var poolWidth:Number = this._cellCountX * columnStep;
-            var poolHeight:Number = this._cellCountY * this._cellHeight;
-            this._recycleBounds = new Rectangle(this._cellContainer.x - poolWidth / 2,
-                this._cellContainer.y - poolHeight / 2, poolWidth, poolHeight);
-            if (this._fallbackHomeCell) {
-                this._fallbackHomeCell.Cleanup();
+            for each (var retired:MapRoomCell in previous) {
+                _cellContainer.removeChild(retired);
+                retired.Cleanup();
             }
-            this._fallbackHomeCell = new MapRoomCell();
-            this._fallbackHomeCell.StopTimelines();
-            this._fallbackHomeCell.X = GLOBAL._mapHome.x;
-            this._fallbackHomeCell.Y = GLOBAL._mapHome.y;
-            this._cellContainer.addEventListener(MouseEvent.MOUSE_DOWN, this.ContainerClick);
-            GLOBAL._ROOT.stage.addEventListener(MouseEvent.MOUSE_UP, this.ContainerRelease);
-            this.mcMask.mcBG.addChild(this._cellContainer);
+            _sortArray = _cells.concat();
+            sortCellsByDepth();
+            return true;
+        }
+
+        private function sortCellsByDepth():void {
+            _sortArray.sortOn("depth", Array.NUMERIC);
+            for (var i:int = 0; i < _sortArray.length; i++) {
+                if (_cellContainer.getChildIndex(_sortArray[i]) != i) {
+                    _cellContainer.setChildIndex(_sortArray[i], i);
+                }
+            }
         }
 
         private function ContainerClick(param1:MouseEvent):void {
@@ -695,6 +692,8 @@ package com.monsters.maproom_advanced {
             if (this._cellContainer.x != newX || this._cellContainer.y != newY) {
                 this._cellContainer.x = newX;
                 this._cellContainer.y = newY;
+                _panOffset.x = _cellContainer.x - (_recycleBounds.x + _recycleBounds.width / 2);
+                _panOffset.y = _cellContainer.y - (_recycleBounds.y + _recycleBounds.height / 2);
             }
             if (!this._tempMovePoint)
                 this._tempMovePoint = new Point();
@@ -736,7 +735,6 @@ package com.monsters.maproom_advanced {
             var anyCellMoved:Boolean = false;
             var cellData:Object = null;
             var cell:MapRoomCell = null;
-            var i:int = 0;
             var homeCellVisible:Boolean = false;
             var flingerRange:Number = NaN;
             var oldCellKey:int;
@@ -828,14 +826,7 @@ package com.monsters.maproom_advanced {
             }
 
             if (anyCellMoved) {
-                this._sortArray.sortOn("depth", Array.NUMERIC);
-                i = 0;
-                while (i < this._sortArray.length) {
-                    if (this._cellContainer.getChildIndex(this._sortArray[i]) != i) {
-                        this._cellContainer.setChildIndex(this._sortArray[i], i);
-                    }
-                    i++;
-                }
+                sortCellsByDepth();
             }
             if (Boolean(this._popupInfoMine) && Boolean(this._popupInfoMine.parent)) {
                 this._popupInfoMine.Update();
@@ -1429,18 +1420,27 @@ package com.monsters.maproom_advanced {
         }
 
         public function Resize():void {
-            var _loc1_:Boolean = false;
-            if (GLOBAL.isFullScreen) {
-                if (this._fullScreen != true) {
-                    _loc1_ = true;
-                }
-            }
-            else if (this._fullScreen != false) {
-                _loc1_ = true;
-            }
-            if (_loc1_) {
+            if (GLOBAL.isFullScreen != _fullScreen) {
                 MapRoomManager.instance.ResizeHandler();
             }
+            else if (_cellContainer) {
+                addEventListener(Event.ENTER_FRAME, resizeWindow);
+            }
+        }
+
+        private function resizeWindow(event:Event):void {
+            removeEventListener(Event.ENTER_FRAME, resizeWindow);
+            var bounds:Rectangle = getWindowBounds(GLOBAL._ROOT.stage.stageWidth, GLOBAL.GetGameHeight(), _fullScreen, GLOBAL._SCREENCENTER);
+            if (_windowBounds.equals(bounds))
+                return;
+            ContainerRelease(null);
+            HideBookmarkMenu();
+            BuffHide(null);
+            applyWindowBounds(bounds);
+            mcFrame.resize();
+            mcFrame2.resize();
+            if (layoutCells())
+                Update();
         }
     }
 }
