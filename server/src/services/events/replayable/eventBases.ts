@@ -2,6 +2,7 @@ import type z from "zod";
 
 import { EVENTS } from "../../../config/EventCalendarConfig.js";
 import { attackLootHandler } from "../../../controllers/base/save/handlers/attackLootHandler.js";
+import { attackerSiegeHandler } from "../../../controllers/base/save/handlers/attackerSiegeHandler.js";
 import { Event, type EventBaseState } from "../../../database/models/event.model.js";
 import { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
@@ -216,6 +217,8 @@ export const saveEventBaseAttack = async (user: User, saveData: BaseSaveData): P
   if (saveData.attackcreatures) userSave.monsters = saveData.attackcreatures;
   if (saveData.attackerchampion) userSave.champion = saveData.attackerchampion;
   if (saveData.attackloot) attackLootHandler(saveData.attackloot, userSave);
+  
+  attackerSiegeHandler(saveData.attackersiege, userSave);
 
   postgres.em.persist(userSave);
 
