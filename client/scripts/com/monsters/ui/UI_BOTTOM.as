@@ -7,7 +7,6 @@ package com.monsters.ui {
     import com.monsters.replayableEvents.attacking.monsterMadness.MonsterMadnessInfoBar;
     import flash.display.DisplayObject;
     import flash.display.DisplayObjectContainer;
-    import flash.display.Sprite;
     import flash.events.MouseEvent;
 
     public class UI_BOTTOM {
@@ -24,7 +23,7 @@ package com.monsters.ui {
 
         private static var _children:Vector.<DisplayObject>;
 
-        private static var _layer:Sprite;
+        private static var _layer:BottomUILayer;
 
         public function UI_BOTTOM() {
             super();
@@ -45,8 +44,7 @@ package com.monsters.ui {
          * Creates the bottom UI container on the UI layer, beneath the top bar when there is one.
          */
         private static function createLayer():void {
-            _layer = new Sprite();
-            _layer.mouseEnabled = false;
+            _layer = new BottomUILayer();
 
             if (UI2._top && UI2._top.parent == GLOBAL._layerUI) {
                 GLOBAL._layerUI.addChildAt(_layer, GLOBAL._layerUI.getChildIndex(UI2._top));
