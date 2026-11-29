@@ -124,7 +124,7 @@ package {
             while (param2 < _loc7_.length) {
                 _loc10_ = _loc7_[param2];
 
-                if (BASE.isInfernoMainYardOrOutpost && int(_loc10_.id) == 135) {
+                if (!BASE.isMainYard && int(_loc10_.id) == 135) {
                     param2++;
                     continue;
                 }
