@@ -166,7 +166,6 @@ package com.monsters.maproom_advanced {
                 };
             this.testAllianceIDs = [1, 2, 3, 102, 111];
             super();
-            
             addEventListener(Event.ADDED, this.InvalidateVisibilityStructure);
             addEventListener(Event.REMOVED, this.InvalidateVisibilityStructure);
             mc.mcPlayer.stop();
