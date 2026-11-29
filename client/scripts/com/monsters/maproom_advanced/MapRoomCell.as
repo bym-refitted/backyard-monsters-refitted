@@ -117,17 +117,17 @@ package com.monsters.maproom_advanced {
 
         public var depth:int;
 
-        private var _visibilityBounds:Rectangle;
+        private var _cullBounds:Rectangle;
 
-        private var _visibilityBoundsDirty:Boolean = true;
+        private var _cullBoundsDirty:Boolean = true;
 
-        private var _visibilityStructureDirty:Boolean = true;
+        private var _cullSafetyDirty:Boolean = true;
 
-        private var _visibilityCanCull:Boolean;
+        private var _safeToCull:Boolean;
 
-        private var _visibilityViewport:Rectangle;
+        private var _cullViewport:Rectangle;
 
-        private var _visibilityRefreshPending:Boolean;
+        private var _recullPending:Boolean;
 
         private var inTest:Boolean = false;
 
@@ -166,11 +166,14 @@ package com.monsters.maproom_advanced {
                 };
             this.testAllianceIDs = [1, 2, 3, 102, 111];
             super();
-            addEventListener(Event.ADDED, this.InvalidateVisibilityStructure);
-            addEventListener(Event.REMOVED, this.InvalidateVisibilityStructure);
+            addEventListener(Event.ADDED, this.InvalidateCullSafety);
+            addEventListener(Event.REMOVED, this.InvalidateCullSafety);
             mc.mcPlayer.stop();
             mc.mcPlayer.mcFlag2.stop();
             mc.mcPlayer.mcLevel.stop();
+            // mcHit's timeline keeps changing frame even though it reports isPlaying false, which throws
+            // away the cell's cacheAsBitmap every frame. Measured: 22 -> 40 fps on the still fullscreen map.
+            mc.mcHit.stop();
             mc.mcHit.addEventListener(MouseEvent.MOUSE_OVER, this.Over);
             mc.mcHit.addEventListener(MouseEvent.MOUSE_OUT, this.Out);
             mc.mcHit.addEventListener(MouseEvent.MOUSE_UP, this.Click);
@@ -198,34 +201,61 @@ package com.monsters.maproom_advanced {
             mc.mcPrompt.bNo.stop();
         }
 
-        internal function InvalidateVisibilityStructure(event:Event = null):void {
-            this._visibilityStructureDirty = true;
-            this.InvalidateVisibilityBounds();
+        /**
+         * Marks the cell's children as changed, so whether it is safe to cull is worked out again.
+         * Also the listener for ADDED and REMOVED, which bubble up from any child.
+         *
+         * @param {Event} event - Display list event, when called as a listener
+         */
+        internal function InvalidateCullSafety(event:Event = null):void {
+            this._cullSafetyDirty = true;
+            this.InvalidateCullBounds();
         }
 
-        internal function InvalidateVisibilityBounds():void {
-            this._visibilityBoundsDirty = true;
-            if (!this._visibilityCanCull) {
-                this._visibilityStructureDirty = true;
+        /**
+         * Marks the cell's bounds as changed. Before the first cull the cell is simply shown;
+         * afterwards one re-check is queued for the end of the frame. A cell that was not safe to
+         * cull gets its safety re-checked too, since the animation that blocked it may have stopped.
+         */
+        internal function InvalidateCullBounds():void {
+            this._cullBoundsDirty = true;
+            if (!this._safeToCull) {
+                this._cullSafetyDirty = true;
             }
-            if (!this._visibilityViewport) {
+
+            if (!this._cullViewport) {
                 this.visible = true;
             }
-            else if (!this._visibilityRefreshPending) {
-                this._visibilityRefreshPending = true;
-                addEventListener(Event.EXIT_FRAME, this.RefreshVisibility);
+            else if (!this._recullPending) {
+                this._recullPending = true;
+                addEventListener(Event.EXIT_FRAME, this.RecullAtFrameEnd);
             }
         }
 
-        private function RefreshVisibility(event:Event):void {
-            removeEventListener(Event.EXIT_FRAME, this.RefreshVisibility);
-            this._visibilityRefreshPending = false;
-            if (this._visibilityViewport && this.parent && this.stage) {
-                this.CullToBounds(this._visibilityViewport);
+        /**
+         * Runs the re-check queued by InvalidateCullBounds against the last viewport.
+         *
+         * @param {Event} event - EXIT_FRAME event
+         */
+        private function RecullAtFrameEnd(event:Event):void {
+            removeEventListener(Event.EXIT_FRAME, this.RecullAtFrameEnd);
+            this._recullPending = false;
+
+            if (this._cullViewport && this.parent && this.stage) {
+                this.CullToBounds(this._cullViewport);
             }
         }
 
-        private function HasStableVisibilityBounds(object:DisplayObject):Boolean {
+        /**
+         * Whether an object's bounds stay put between frames, so they can be cached and the cell
+         * hidden when offscreen. Checks the object and every descendant. Anything with a filter, a
+         * Loader (its size changes when it finishes) or a MovieClip that is still playing could
+         * change size without telling the cell, so any of those makes the whole cell unsafe.
+         *
+         * @param {DisplayObject} object - Object to check, normally the cell itself
+         * @returns {Boolean} True if nothing under the object can change its bounds unannounced
+         */
+        private function IsSafeToCull(object:DisplayObject):Boolean {
             if (!object) {
                 return false;
             }
@@ -240,7 +270,7 @@ package com.monsters.maproom_advanced {
             var container:DisplayObjectContainer = object as DisplayObjectContainer;
             if (container) {
                 for (var i:int = 0; i < container.numChildren; ++i) {
-                    if (!this.HasStableVisibilityBounds(container.getChildAt(i))) {
+                    if (!this.IsSafeToCull(container.getChildAt(i))) {
                         return false;
                     }
                 }
@@ -248,33 +278,44 @@ package com.monsters.maproom_advanced {
             return true;
         }
 
+        /**
+         * Shows the cell if its padded bounds touch the viewport and hides it otherwise. Cells that
+         * are not safe to cull always stay visible. Cancels any queued re-check, since this is one.
+         *
+         * @param {Rectangle} viewport - Visible terrain in the cell container's space
+         */
         internal function CullToBounds(viewport:Rectangle):void {
-            this._visibilityViewport = viewport;
-            if (this._visibilityRefreshPending) {
-                removeEventListener(Event.EXIT_FRAME, this.RefreshVisibility);
-                this._visibilityRefreshPending = false;
+            this._cullViewport = viewport;
+
+            if (this._recullPending) {
+                removeEventListener(Event.EXIT_FRAME, this.RecullAtFrameEnd);
+                this._recullPending = false;
             }
-            if (this._visibilityStructureDirty) {
-                this._visibilityCanCull = this.HasStableVisibilityBounds(this);
-                this._visibilityStructureDirty = false;
+
+            if (this._cullSafetyDirty) {
+                this._safeToCull = this.IsSafeToCull(this);
+                this._cullSafetyDirty = false;
             }
-            if (!this._visibilityCanCull) {
+
+            if (!this._safeToCull) {
                 this.visible = true;
                 return;
             }
-            if (this._visibilityBoundsDirty) {
-                this._visibilityBounds = this.getBounds(this);
-                this._visibilityBounds.inflate(2, 2);
-                this._visibilityBoundsDirty = false;
+
+            if (this._cullBoundsDirty) {
+                this._cullBounds = this.getBounds(this);
+                this._cullBounds.inflate(2, 2);
+                this._cullBoundsDirty = false;
             }
-            var bounds:Rectangle = this._visibilityBounds;
+
+            var bounds:Rectangle = this._cullBounds;
             var shown:Boolean = this.x + bounds.right >= viewport.left &&
                 this.x + bounds.left <= viewport.right &&
                 this.y + bounds.bottom >= viewport.top &&
                 this.y + bounds.top <= viewport.bottom;
-            if (this.visible != shown) {
+
+            if (this.visible != shown)
                 this.visible = shown;
-            }
         }
 
         public function set alliance(param1:AllyInfo):void {
@@ -389,17 +430,26 @@ package com.monsters.maproom_advanced {
             this._dirty = param1;
         }
 
+        /**
+         * Resets the cell after the pool has wrapped it to a new world position. With data already
+         * loaded it goes straight to Setup; without, it shows blank terrain until data arrives.
+         *
+         * @param {Object} serverData - Cell data for the new position, or null if not loaded yet
+         */
         internal function Recycle(serverData:Object):void {
-            this.InvalidateVisibilityBounds();
+            this.InvalidateCullBounds();
+
             if (!serverData) {
                 mc.gotoAndStop(1);
                 mc.y = 18;
                 mc.mcPlayer.visible = false;
             }
+
             this._updated = false;
             this._dataAge = 0;
             this._inRange = false;
             mc.mcGlow.gotoAndStop(1);
+
             if (serverData) {
                 this.Setup(serverData);
             }
@@ -593,7 +643,7 @@ package com.monsters.maproom_advanced {
         }
 
         public function Update():void {
-            this.InvalidateVisibilityStructure();
+            this.InvalidateCullSafety();
             if (this._height < 100) {
                 if (this._height < 80) {
                     mc.gotoAndStop("water1");
@@ -772,7 +822,7 @@ package com.monsters.maproom_advanced {
         }
 
         internal function Tick(param1:int = 0):Boolean {
-            this.InvalidateVisibilityBounds();
+            this.InvalidateCullBounds();
             var _loc3_:int = 0;
             var _loc4_:String = null;
             var _loc5_:int = 0;
@@ -995,7 +1045,7 @@ package com.monsters.maproom_advanced {
         }
 
         private function Over(param1:MouseEvent):void {
-            this.InvalidateVisibilityBounds();
+            this.InvalidateCullBounds();
             this._over = true;
             if (MapRoom._viewOnly && this._baseID == MapRoom._inviteBaseID) {
                 mc.mcGlow.gotoAndStop(5);
@@ -1010,7 +1060,7 @@ package com.monsters.maproom_advanced {
         }
 
         private function Out(param1:MouseEvent):void {
-            this.InvalidateVisibilityBounds();
+            this.InvalidateCullBounds();
             this._over = false;
             if (MapRoom._viewOnly && this._baseID == MapRoom._inviteBaseID) {
                 mc.mcGlow.gotoAndStop(6);
@@ -1024,11 +1074,11 @@ package com.monsters.maproom_advanced {
         }
 
         public function Cleanup():void {
-            removeEventListener(Event.EXIT_FRAME, this.RefreshVisibility);
-            this._visibilityRefreshPending = false;
-            this._visibilityViewport = null;
-            removeEventListener(Event.ADDED, this.InvalidateVisibilityStructure);
-            removeEventListener(Event.REMOVED, this.InvalidateVisibilityStructure);
+            removeEventListener(Event.EXIT_FRAME, this.RecullAtFrameEnd);
+            this._recullPending = false;
+            this._cullViewport = null;
+            removeEventListener(Event.ADDED, this.InvalidateCullSafety);
+            removeEventListener(Event.REMOVED, this.InvalidateCullSafety);
             this.StopTimelines();
             mc.mcHit.removeEventListener(MouseEvent.MOUSE_OVER, this.Over);
             mc.mcHit.removeEventListener(MouseEvent.MOUSE_OUT, this.Out);
