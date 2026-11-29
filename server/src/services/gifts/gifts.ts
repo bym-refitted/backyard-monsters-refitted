@@ -1,18 +1,18 @@
-import type { Loaded } from "@mikro-orm/core";
+import { LockMode, raw, type Loaded } from "@mikro-orm/core";
+import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { GIFT_COOLDOWN_SECONDS, MAX_PENDING_GIFTS } from "../../config/GiftConfig.js";
 import { Gift } from "../../database/models/gift.model.js";
 import { User } from "../../database/models/user.model.js";
 import { postgres } from "../../server.js";
 import { getFriendIds } from "../friends/friendList.js";
-import {
-  giftCooldownErr,
-  giftInboxFullErr,
-  giftNotFriendsErr,
-  giftSelfErr,
-} from "../../errors/errors.js";
 
 export type GiftEntry = [number, string, number, string];
+
+export interface GiftResult {
+  sent: number[];
+  skipped: { not_friends: number[]; cooldown: number[]; full: number[] };
+}
 
 type GiftRow = Loaded<Gift, never, (typeof GIFT_FIELDS)[number]>;
 
@@ -41,46 +41,99 @@ const toGiftEntry = (gift: GiftRow, player: User): GiftEntry => {
 };
 
 /**
- * Sends a mystery sack to a friend.
- *
- * Refuses anyone who is not an accepted friend, a second gift inside the cooldown,
- * and a recipient whose unclaimed pile is already full.
+ * Sends a mystery sack to every friend who can take one.
  *
  * @param {User} user - The sender.
- * @param {number} recipientId - The friend being gifted.
- * @returns {Promise<Gift>} The gift that is now waiting for them.
+ * @returns {Promise<GiftResult>} Who was sent a sack, and who was skipped and why.
  */
-export const sendGift = async (user: User, recipientId: number): Promise<Gift> => {
-  if (recipientId === user.userid) throw giftSelfErr();
+export const sendGiftsToAll = async (user: User): Promise<GiftResult> => {
+  const friends = await getFriendIds(user.userid);
 
-  const friendIds = await getFriendIds(user.userid);
+  return await giftPlayers(user, [...friends], friends);
+};
 
-  if (!friendIds.has(recipientId)) throw giftNotFriendsErr();
+/**
+ * Sends a mystery sack to each of the players picked who can take one. Ids that
+ * aren't accepted friends, the sender included, are skipped.
+ *
+ * @param {User} user - The sender.
+ * @param {number[]} userIds - The players picked.
+ * @returns {Promise<GiftResult>} Who was sent a sack, and who was skipped and why.
+ */
+export const sendGiftsTo = async (user: User, userIds: number[]): Promise<GiftResult> => {
+  const picked = [...new Set(userIds)];
+  const friends = await getFriendIds(user.userid, picked);
 
-  const cooldownStart = new Date(Date.now() - GIFT_COOLDOWN_SECONDS * 1000);
+  return await giftPlayers(user, picked, friends);
+};
 
-  const [recent, pending] = await Promise.all([
-    postgres.em.count(Gift, {
-      sender: user.userid,
-      recipient: recipientId,
-      created_at: { $gt: cooldownStart },
-    }),
+/**
+ * Gifts each candidate who is a friend, off cooldown, and has room in their
+ * unclaimed pile. Anyone who isn't is skipped, not refused, so one full inbox
+ * doesn't fail the rest, and sending to nobody is not an error.
+ *
+ * The sender's user row is locked until the transaction ends, so two sends from
+ * the same player can't both pass the cooldown check and gift a friend twice.
+ *
+ * @param {User} user - The sender.
+ * @param {number[]} candidateIds - The players to try, without duplicates.
+ * @param {Set<number>} friends - Which of them are accepted friends.
+ * @returns {Promise<GiftResult>} Who was sent a sack, and who was skipped and why.
+ */
+const giftPlayers = async (user: User, candidateIds: number[], friends: Set<number>): Promise<GiftResult> => {
+  const result: GiftResult = { sent: [], skipped: { not_friends: [], cooldown: [], full: [] } };
+  const friendIds = candidateIds.filter((id) => friends.has(id));
 
-    postgres.em.count(Gift, { recipient: recipientId, claimed_at: null }),
-  ]);
+  return await postgres.em.transactional(async (em) => {
+    await em.findOneOrFail(User, { userid: user.userid }, { fields: ["userid"], lockMode: LockMode.PESSIMISTIC_WRITE });
 
-  if (recent > 0) throw giftCooldownErr();
+    const [cooldowns, fullIds] = await Promise.all([
+      getGiftCooldowns(user.userid, friendIds, em),
+      getFullInboxes(friendIds, em),
+    ]);
 
-  if (pending >= MAX_PENDING_GIFTS) throw giftInboxFullErr();
+    for (const candidateId of candidateIds) {
+      if (!friends.has(candidateId)) result.skipped.not_friends.push(candidateId);
+      else if (cooldowns.has(candidateId)) result.skipped.cooldown.push(candidateId);
+      else if (fullIds.has(candidateId)) result.skipped.full.push(candidateId);
+      else result.sent.push(candidateId);
+    }
 
-  const gift = new Gift();
-  gift.sender = user;
-  gift.recipient = postgres.em.getReference(User, recipientId);
+    const sender = em.getReference(User, user.userid);
 
-  postgres.em.persist(gift);
-  await postgres.em.flush();
+    for (const friendId of result.sent) {
+      const gift = new Gift();
+      gift.sender = sender;
+      gift.recipient = em.getReference(User, friendId);
 
-  return gift;
+      em.persist(gift);
+    }
+
+    await em.flush();
+
+    return result;
+  });
+};
+
+/**
+ * Which of the given players already hold the most unclaimed gifts allowed.
+ *
+ * @param {number[]} userIds - The players to check.
+ * @param {EntityManager} em - The entity manager to read through.
+ * @returns {Promise<Set<number>>} The ids whose pile is full.
+ */
+const getFullInboxes = async (userIds: number[], em: EntityManager): Promise<Set<number>> => {
+  if (!userIds.length) return new Set();
+
+  const rows = await em
+    .createQueryBuilder(Gift, "g")
+    .select(["g.recipient"])
+    .where({ recipient: { $in: userIds }, claimed_at: null })
+    .groupBy("g.recipient")
+    .having({ [raw("count(*)")]: { $gte: MAX_PENDING_GIFTS } })
+    .execute<{ recipient: number }[]>("all");
+
+  return new Set(rows.map((row) => row.recipient));
 };
 
 /**
@@ -162,16 +215,17 @@ export const acknowledgeGifts = async (user: User, giftIds: number[]): Promise<n
  *
  * @param {number} userId - The sender.
  * @param {number[]} friendIds - The friends being listed.
+ * @param {EntityManager} [em] - The entity manager to read through, when inside a transaction.
  * @returns {Promise<Map<number, number>>} Friend id to the epoch seconds their cooldown ends.
  */
-export const getGiftCooldowns = async (userId: number, friendIds: number[]) => {
-  if (!friendIds.length) return new Map();
+export const getGiftCooldowns = async (userId: number, friendIds: number[], em: EntityManager = postgres.em) => {
+  if (!friendIds.length) return new Map<number, number>();
 
   const cooldownStart = new Date(Date.now() - GIFT_COOLDOWN_SECONDS * 1000);
 
   const where = { sender: userId, recipient: { $in: friendIds }, created_at: { $gt: cooldownStart } };
 
-  const recent = await postgres.em.find(Gift, where, { fields: ["recipient", "created_at"] });
+  const recent = await em.find(Gift, where, { fields: ["recipient", "created_at"] });
 
   const readyAt = new Map<number, number>();
 
