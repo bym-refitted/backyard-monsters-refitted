@@ -499,7 +499,9 @@ package {
                     "streamTitle": "q_c0_streamtitle",
                     "streamDescription": "q_c0_streamdescription",
                     "streamImage": "quests/valgos.png",
-                    "rules": {"UNLOCK": "IC5"},
+                    // Original checked IC5 (Balthazar), so unlocking Valgos never completed this quest
+                    // "rules": {"UNLOCK": "IC5"},
+                    "rules": {"UNLOCK": "IC4"},
                     "reward_creatureid": "IC4",
                     "monster_reward": 2
                 }, {
