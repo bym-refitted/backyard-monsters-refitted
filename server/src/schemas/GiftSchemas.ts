@@ -1,5 +1,8 @@
 import z from "zod";
 
+import { MAX_FRIENDS } from "../config/FriendConfig.js";
+import { GiftTarget } from "../enums/Gift.js";
+
 /**
  * Gift ids the client reports in a save: the sacks it collected, and the accepted
  * gifts it has shown the sender. Sent as a JSON array of numbers.
@@ -21,9 +24,12 @@ export const GiftIdsSchema = z
     }
   });
 
+const userIdSchema = z.coerce.number().int().positive();
+
 /**
- * Schema for sending a gift, which names the friend receiving it.
+ * Schema for sending gifts: `recipients` is `GiftTarget.ALL` for every friend,
+ * or the ids of the friends picked.
  */
 export const SendGiftSchema = z.object({
-  userid: z.coerce.number().int().positive(),
+  recipients: z.union([z.enum(GiftTarget), z.array(userIdSchema).min(1).max(MAX_FRIENDS)]),
 });

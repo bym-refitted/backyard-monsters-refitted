@@ -11,6 +11,7 @@ package com.monsters.maproom_advanced {
     import flash.events.Event;
     import flash.events.IOErrorEvent;
     import flash.events.MouseEvent;
+    import flash.geom.Matrix;
     import flash.geom.Point;
     import flash.geom.Rectangle;
     import flash.net.URLRequest;
@@ -38,6 +39,8 @@ package com.monsters.maproom_advanced {
         private var _containerStartPoint:Point;
 
         private var _tempMovePoint:Point;
+
+        private var _panBounds:Rectangle;
 
         private var _sortArray:Array;
 
@@ -123,6 +126,55 @@ package com.monsters.maproom_advanced {
             mcMask.mcMask.height = mcFrame.height;
             mcBuffHolder.x = mcMask.x + mcMask.mcMask.width - 70;
             mcBuffHolder.y = mcMask.y + (this._fullScreen ? 28 : 30);
+            
+        public function MapRoomPopup() {
+            var w:int;
+            var h:int;
+            var r:Rectangle;
+            var i:int;
+            this._sortArray = [];
+            super();
+            POPUPSETTINGS.FitBackdrop(this);
+            w = GLOBAL._ROOT.stage.stageWidth;
+            h = GLOBAL.GetGameHeight();
+            if (w > 1024) {
+                w = 1024;
+            }
+            if (h > 768) {
+                h = 768;
+            }
+            r = new Rectangle(0 - (w - 760) / 2, 0 - (h - 720) / 2, w, h);
+            if (GLOBAL.isFullScreen) {
+                this._fullScreen = true;
+                mcFrame.x = r.x + 175;
+                mcFrame.y = r.y + 20;
+                mcFrame.width = w - 195;
+                mcFrame.height = h - 40;
+                mcMask.x = r.x + 175;
+                mcMask.y = r.y + 20;
+                mcMask.mcMask.width = w - 195;
+                mcMask.mcMask.height = h - 40;
+                mcFrame2.x = r.x;
+                mcFrame2.y = r.y + 20;
+                mcBuffHolder.x = mcMask.width + mcMask.x - 70;
+                mcBuffHolder.y = mcMask.y + 28;
+            }
+            else {
+                this._fullScreen = false;
+                mcFrame.x = 190;
+                mcFrame.y = 20;
+                mcFrame.width = 760 - 20 - 190;
+                mcFrame.height = 520 - 40;
+                mcMask.x = mcFrame.x;
+                mcMask.y = mcFrame.y;
+                mcMask.mcMask.width = mcFrame.width;
+                mcMask.mcMask.height = mcFrame.height;
+                mcFrame2.x = 20;
+                mcFrame2.y = 20;
+                mcBuffHolder.x = mcMask.width + mcMask.x - 70;
+                mcBuffHolder.y = mcMask.y + 30;
+            }
+            
             mcInfo.x = mcFrame2.x + 20;
             mcInfo.y = mcFrame2.y + 270;
             bHome.x = mcFrame2.x + 20;
@@ -642,6 +694,84 @@ package com.monsters.maproom_advanced {
                     var cell:MapRoomCell = previous[key];
                     if (cell) {
                         delete previous[key];
+
+        private function GenerateCells(param1:Point):void {
+            this._panBounds = null;
+            var cellIndex:int = 0;
+            var rowIndex:int = 0;
+            var mapRoomCell:MapRoomCell = null;
+            var stageWidth:int = GLOBAL._ROOT.stage.stageWidth;
+            var stageHeight:int = GLOBAL.GetGameHeight();
+            LOGGER.Log("log", "val of param1: " + param1);
+            if (stageWidth > 1024) {
+                stageWidth = 1024;
+            }
+            if (stageHeight > 768) {
+                stageHeight = 768;
+            }
+            var _loc5_:Rectangle = new Rectangle(0 - (stageWidth - 760) / 2, 0 - (stageHeight - 520) / 2, stageWidth, stageHeight);
+            if (this._cellContainer) {
+                while (this._cellContainer.numChildren > 0) {
+                    this._cellContainer.removeChildAt(0);
+                }
+                this._cellContainer.removeEventListener(MouseEvent.MOUSE_DOWN, this.ContainerClick);
+                this._cellContainer.removeEventListener(MouseEvent.MOUSE_MOVE, this.ContainerMove);
+                GLOBAL._ROOT.stage.removeEventListener(MouseEvent.MOUSE_UP, this.ContainerRelease);
+                if (this._cellContainer.parent) {
+                    this._cellContainer.parent.removeChild(this._cellContainer);
+                }
+                this._cellContainer = null;
+            }
+            if (this._cells) {
+                cellIndex = int(this._cells.length - 1);
+                while (cellIndex >= 0) {
+                    this._cells[cellIndex].Cleanup();
+                    delete this._cells[cellIndex];
+                    cellIndex--;
+                }
+            }
+            this._cells = [];
+            this._cellContainer = new MovieClip();
+            this._sortArray = [];
+            this._cellLookup = {};
+            if (GLOBAL.isFullScreen) {
+                this._cellCountX = 18;
+                this._cellCountY = 15;
+            }
+            else {
+                this._cellCountX = 16;
+                this._cellCountY = 14;
+            }
+            stageHeight = 0;
+            while (stageHeight < this._cellCountX) {
+                rowIndex = 0;
+                while (rowIndex < this._cellCountY) {
+                    (mapRoomCell = new MapRoomCell()).x = int(stageHeight * (this._cellWidth * 0.75) - this._cellWidth * 0.75 * 4);
+                    mapRoomCell.y = int(rowIndex * this._cellHeight - this._cellHeight * 5);
+                    mapRoomCell.X = stageHeight;
+                    mapRoomCell.Y = rowIndex;
+                    mapRoomCell.cacheAsBitmap = true;
+                    mapRoomCell.mc.gotoAndStop(1);
+                    mapRoomCell.mc.mcPlayer.visible = false;
+                    if (stageHeight % 2 == 0) {
+                        mapRoomCell.y += this._cellHeight * 0.5;
+                    }
+                    this._cells.push(mapRoomCell);
+                    mapRoomCell.depth = mapRoomCell.y * 1000 + mapRoomCell.x;
+                    this._sortArray.push(mapRoomCell);
+                    this._cellContainer.addChild(mapRoomCell);
+                    if (GLOBAL.isFullScreen) {
+                        mapRoomCell.Y += param1.y - 8;
+                        if (param1.x % 2) {
+                            mapRoomCell.X += param1.x - 8;
+                            this._cellContainer.x = -125;
+                            this._cellContainer.y = 18;
+                        }
+                        else {
+                            mapRoomCell.X += param1.x - 7;
+                            this._cellContainer.x = -9;
+                            this._cellContainer.y = 54;
+                        }
                     }
                     else {
                         cell = new MapRoomCell();
@@ -688,8 +818,10 @@ package com.monsters.maproom_advanced {
         private function ContainerMove(param1:MouseEvent = null):void {
             var newX:int = int(this._containerClickPoint.x - this._mouseClickPoint.x + this.mouseX);
             var newY:int = int(this._containerClickPoint.y - this._mouseClickPoint.y + this.mouseY);
+            var wasDragged:Boolean = this._dragged;
+            var cameraMoved:Boolean = this._cellContainer.x != newX || this._cellContainer.y != newY;
 
-            if (this._cellContainer.x != newX || this._cellContainer.y != newY) {
+            if (cameraMoved) {
                 this._cellContainer.x = newX;
                 this._cellContainer.y = newY;
                 _panOffset.x = _cellContainer.x - (_recycleBounds.x + _recycleBounds.width / 2);
@@ -704,7 +836,20 @@ package com.monsters.maproom_advanced {
                 this._dragged = true;
                 this.HideBubble();
             }
-            this.Update();
+            if (wasDragged && this._dragged && this._panBounds &&
+                newX >= this._panBounds.left && newX <= this._panBounds.right &&
+                newY >= this._panBounds.top && newY <= this._panBounds.bottom &&
+                (!this._fullScreen || GLOBAL._ROOT.stage.displayState != StageDisplayState.NORMAL)) {
+                this.UpdatePopups();
+                if (cameraMoved) {
+                    this.UpdateViewport();
+                } else {
+                    this.bBookmarks.Enabled = MapRoom._bookmarks.length > 0 || MapRoom._viewOnly;
+                    this.DisplayBuffs();
+                }
+            } else {
+                this.Update();
+            }
         }
 
         private function ContainerRelease(param1:MouseEvent):void {
@@ -736,6 +881,7 @@ package com.monsters.maproom_advanced {
             var cellData:Object = null;
             var cell:MapRoomCell = null;
             var homeCellVisible:Boolean = false;
+            var i:int = 0;
             var flingerRange:Number = NaN;
             var oldCellKey:int;
             var cellsWithRange:Vector.<MapRoomCell> = null;
@@ -753,6 +899,7 @@ package com.monsters.maproom_advanced {
                     this._fallbackHomeCell.StopTimelines();
                 }
             }
+
             this._sortArray = [];
 
             var leftBound:Number = this._recycleBounds.left;
@@ -761,10 +908,21 @@ package com.monsters.maproom_advanced {
             var bottomBound:Number = this._recycleBounds.bottom;
             var xWrapAmount:Number = this._recycleBounds.width;
             var yWrapAmount:Number = this._recycleBounds.height;
+            var cellWidthFactor:Number = this._cellWidth * 0.75;
+            var rightBound:Number = this._cellCountX * cellWidthFactor - cellWidthFactor * 5;
+            var leftBound:Number = -(cellWidthFactor * 5);
+            var bottomBound:Number = this._cellCountY * this._cellHeight - this._cellHeight * 5;
+            var topBound:Number = -(this._cellHeight * 5);
+            var xWrapAmount:Number = this._cellCountX * cellWidthFactor;
+            var yWrapAmount:Number = this._cellCountY * this._cellHeight;
             var containerX:Number = this._cellContainer.x;
             var containerY:Number = this._cellContainer.y;
             var notDragged:Boolean = !this._dragged;
             var checkRange:Boolean = !MapRoom._viewOnly;
+            var panLeft:Number = Number.NEGATIVE_INFINITY;
+            var panRight:Number = Number.POSITIVE_INFINITY;
+            var panTop:Number = Number.NEGATIVE_INFINITY;
+            var panBottom:Number = Number.POSITIVE_INFINITY;
 
             if (checkRange)
                 cellsWithRange = new Vector.<MapRoomCell>();
@@ -792,48 +950,48 @@ package com.monsters.maproom_advanced {
                     cellMoved = true;
                 }
                 if (cellMoved) {
-                    cell.mc.gotoAndStop(1);
-                    cell.mc.y = 18;
-                    cell.mc.mcPlayer.visible = false;
-                    cell._updated = false;
-                    cell._dataAge = 0;
-                    cell._inRange = false;
-                    cell.mc.mcGlow.gotoAndStop(1);
                     anyCellMoved = true;
                     delete this._cellLookup[oldCellKey];
                     this._cellLookup[cell.X * 10000 + cell.Y] = cell;
+                    cell.depth = cell.y * 1000 + cell.x;
+                    cell.Recycle(MapRoom.GetCell(cell.X, cell.Y));
                 }
-                if ((!cell._updated || param1) && cell._dataAge <= 0) {
+                if (!cellMoved && (!cell._updated || param1) && cell._dataAge <= 0) {
                     cellData = MapRoom.GetCell(cell.X, cell.Y);
                     if (cellData) {
                         cell.Setup(cellData);
                     }
                 }
-                cell.depth = cell.y * 1000 + cell.x;
-                this._sortArray.push(cell);
+                panLeft = Math.max(panLeft, leftBound - cell.x);
+                panRight = Math.min(panRight, rightBound - cell.x);
+                panTop = Math.max(panTop, topBound - cell.y);
+                panBottom = Math.min(panBottom, bottomBound - cell.y);
 
+                cell._rangeAlpha = cell.mc.mcGlow.alpha;
                 if (notDragged) {
-                    cell.mc.mcGlow.alpha = cell._over ? 0.5 : 0;
+                    cell._rangeAlpha = cell._over ? 0.5 : 0;
                     cell._inRange = false;
                 }
 
                 if (checkRange && cell._mine && cell._flingerRange.Get() > 0 && cell._base > 0) {
                     cellsWithRange.push(cell);
-                    if (cell.X == GLOBAL._mapHome.x && cell.Y == GLOBAL._mapHome.y) {
-                        homeCellVisible = true;
-                    }
                 }
             }
 
+            this._panBounds = new Rectangle(panLeft, panTop, panRight - panLeft, panBottom - panTop);
             if (anyCellMoved) {
                 sortCellsByDepth();
+                this._sortArray = this._cells.concat();
+                this._sortArray.sortOn("depth", Array.NUMERIC);
+                i = 0;
+                while (i < this._sortArray.length) {
+                    if (this._cellContainer.getChildIndex(this._sortArray[i]) != i) {
+                        this._cellContainer.setChildIndex(this._sortArray[i], i);
+                    }
+                    i++;
+                }
             }
-            if (Boolean(this._popupInfoMine) && Boolean(this._popupInfoMine.parent)) {
-                this._popupInfoMine.Update();
-            }
-            if (Boolean(this._popupAttackA) && Boolean(this._popupAttackA.parent)) {
-                this._popupAttackA.Update();
-            }
+            this.UpdatePopups();
 
             // Process collected range cells
             if (checkRange) {
@@ -848,11 +1006,11 @@ package com.monsters.maproom_advanced {
 
                     if (homeCell) {
                         if (!homeCell._over)
-                            homeCell.mc.mcGlow.alpha = 0.5;
+                            homeCell._rangeAlpha = 0.5;
                         homeCell._inRange = true;
                     }
 
-                    this.ApplyRangeHighlighting(GLOBAL._mapHome.x, GLOBAL._mapHome.y, flingerRange);
+                    this.ApplyRangeHighlighting(GLOBAL._mapHome.x, GLOBAL._mapHome.y, flingerRange, true);
                 }
 
                 for each (rangeCell in cellsWithRange) {
@@ -861,8 +1019,36 @@ package com.monsters.maproom_advanced {
                         continue;
 
                     flingerRange = POWERUPS.Apply(POWERUPS.ALLIANCE_DECLAREWAR, [rangeCell._flingerRange.Get()]);
-                    this.ShowRange(rangeCell, flingerRange);
+                    this.ShowRange(rangeCell, flingerRange, true);
                 }
+            }
+
+            for each (cell in this._cells) {
+                if (cell.mc.mcGlow.alpha != cell._rangeAlpha) {
+                    cell.mc.mcGlow.alpha = cell._rangeAlpha;
+                }
+            }
+            this.UpdateViewport();
+        }
+
+        private function UpdatePopups():void {
+            if (Boolean(this._popupInfoMine) && Boolean(this._popupInfoMine.parent)) {
+                this._popupInfoMine.Update();
+            }
+            if (Boolean(this._popupAttackA) && Boolean(this._popupAttackA.parent)) {
+                this._popupAttackA.Update();
+            }
+        }
+
+        private function UpdateViewport():void {
+            var cell:MapRoomCell;
+            var viewport:Rectangle = mcMask.mcMask.getBounds(this._cellContainer);
+            var stageToContainer:Matrix = this._cellContainer.transform.concatenatedMatrix;
+            stageToContainer.invert();
+            viewport.inflate(2 * (Math.abs(stageToContainer.a) + Math.abs(stageToContainer.c)),
+                2 * (Math.abs(stageToContainer.b) + Math.abs(stageToContainer.d)));
+            for each (cell in this._cells) {
+                cell.CullToBounds(viewport);
             }
 
             this.bBookmarks.Enabled = MapRoom._bookmarks.length > 0 || MapRoom._viewOnly;
@@ -878,14 +1064,18 @@ package com.monsters.maproom_advanced {
             }
         }
 
-        public function ShowRange(param1:MapRoomCell, param2:int):void {
+        public function ShowRange(param1:MapRoomCell, param2:int, defer:Boolean = false):void {
             if (!this._dragged) {
                 if (param1._water == 0) {
                     if (!param1._over) {
-                        param1.mc.mcGlow.alpha = 0.5;
+                        if (defer) {
+                            param1._rangeAlpha = 0.5;
+                        } else {
+                            param1.mc.mcGlow.alpha = 0.5;
+                        }
                     }
                     param1._inRange = true;
-                    this.ApplyRangeHighlighting(param1.X, param1.Y, param2);
+                    this.ApplyRangeHighlighting(param1.X, param1.Y, param2, defer);
                 }
             }
         }
@@ -897,7 +1087,7 @@ package com.monsters.maproom_advanced {
          * Cells within base flinger range get full highlight (alpha 0.5).
          * Cells in bonus range from Alliance Declare War powerup get dimmer highlight (alpha 0.35).
          */
-        private function ApplyRangeHighlighting(startOffsetX:int, startOffsetY:int, range:int):void {
+        private function ApplyRangeHighlighting(startOffsetX:int, startOffsetY:int, range:int, defer:Boolean = false):void {
             var cell:MapRoomCell;
             var distance:int;
             var currentOffsetX:int;
@@ -928,7 +1118,12 @@ package com.monsters.maproom_advanced {
 
                     if (cell && !cell._water) {
                         if (!cell._over) {
-                            cell.mc.mcGlow.alpha = distance <= baseRange ? 0.5 : Math.max(cell.mc.mcGlow.alpha, 0.35);
+                            var alpha:Number = distance <= baseRange ? 0.5 : Math.max(defer ? cell._rangeAlpha : cell.mc.mcGlow.alpha, 0.35);
+                            if (defer) {
+                                cell._rangeAlpha = alpha;
+                            } else {
+                                cell.mc.mcGlow.alpha = alpha;
+                            }
                         }
                         cell._inRange = true;
                     }
@@ -1421,6 +1616,17 @@ package com.monsters.maproom_advanced {
 
         public function Resize():void {
             if (GLOBAL.isFullScreen != _fullScreen) {
+            POPUPSETTINGS.FitBackdrop(this);
+            var _loc1_:Boolean = false;
+            if (GLOBAL.isFullScreen) {
+                if (this._fullScreen != true) {
+                    _loc1_ = true;
+                }
+            }
+            else if (this._fullScreen != false) {
+                _loc1_ = true;
+            }
+            if (_loc1_) {
                 MapRoomManager.instance.ResizeHandler();
             }
             else if (_cellContainer) {
