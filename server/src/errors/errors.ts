@@ -564,34 +564,17 @@ export const friendPendingLimitErr = (max: number) =>
     isClientFriendly: true,
   });
 
-export const giftNotFriendsErr = () =>
+/**
+ * The client's API version isn't one the server accepts, so the player is on an old build.
+ *
+ * @param {string} apiVersion - The version the client sent
+ */
+export const versionMismatchErr = (apiVersion: string) =>
   new ClientSafeError({
-    message: "You can only send gifts to your friends.",
-    status: Status.FORBIDDEN,
-    data: {},
-    isClientFriendly: true,
-  });
-
-export const giftCooldownErr = () =>
-  new ClientSafeError({
-    message: "You have already sent this friend a gift today.",
-    status: Status.CONFLICT,
-    data: {},
-    isClientFriendly: true,
-  });
-
-export const giftInboxFullErr = () =>
-  new ClientSafeError({
-    message: "This player has too many gifts waiting to be collected.",
-    status: Status.CONFLICT,
-    data: {},
-    isClientFriendly: true,
-  });
-
-export const giftSelfErr = () =>
-  new ClientSafeError({
-    message: "You cannot send yourself a gift.",
+    code: ErrorCode.GAME_OUTDATED,
+    message: `Your game is out of date (${apiVersion}). Restart the launcher or app to update.`,
     status: Status.BAD_REQUEST,
     data: {},
     isClientFriendly: true,
   });
+

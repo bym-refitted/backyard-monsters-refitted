@@ -192,7 +192,8 @@ export const friendRequestLimiter = RateLimit.middleware({
 });
 
 /**
- * Rate limit for sending gifts - 30 per hour per user.
+ * Rate limit for sending gifts - 30 requests per hour per user. One request can
+ * gift every friend, and the daily cooldown caps what each one sends.
  */
 export const giftLimiter = RateLimit.middleware({
   interval: { min: 60 },
