@@ -1,16 +1,25 @@
 package com.monsters.maproom_advanced {
     import com.monsters.alliances.AllyInfo;
     import com.monsters.display.ImageCache;
+    import com.monsters.enums.EnumPlayerType;
     import com.monsters.enums.EnumYardType;
     import com.monsters.maproom_manager.MapRoomManager;
     import flash.display.Bitmap;
     import flash.display.BitmapData;
+    import flash.display.DisplayObject;
     import flash.display.Loader;
     import flash.display.MovieClip;
+    import flash.display.Sprite;
     import flash.display.StageDisplayState;
     import flash.events.Event;
+    import flash.events.GesturePhase;
     import flash.events.IOErrorEvent;
     import flash.events.MouseEvent;
+    import flash.events.TransformGestureEvent;
+    import flash.system.Capabilities;
+    import gs.TweenLite;
+    import gs.easing.Quad;
+    import utils.DisplayScaler;
     import flash.geom.Matrix;
     import flash.geom.Point;
     import flash.geom.Rectangle;
@@ -25,6 +34,12 @@ package com.monsters.maproom_advanced {
         private var _panOffset:Point = new Point();
 
         private var _hexCenter:Point;
+
+        private var _zoomLayer:Sprite;
+
+        private var _sidebar:Sprite;
+
+        private static var s_ZoomScale:Number = NaN;
 
         private var _recycleBounds:Rectangle;
 
@@ -104,6 +119,10 @@ package com.monsters.maproom_advanced {
 
         private static const COLUMN_STEP_RATIO:Number = 0.75;
 
+        private static const MIN_ZOOM:Number = 1.0;
+
+        private static const MAX_ZOOM:Number = 3.0;
+
         private static const CELL_KEY_STRIDE:int = 10000;
 
         /**
@@ -141,21 +160,42 @@ package com.monsters.maproom_advanced {
          * @param {Rectangle} bounds - Window bounds from GetWindowBounds
          */
         private function ApplyWindowBounds(bounds:Rectangle):void {
-            var sidebarWidth:int = this._fullScreen ? 175 : 170;
+            var sidebarWidth:Number = this._fullScreen ? 175 : 170;
             var i:int;
             this._windowBounds = bounds;
-            this.mcFrame2.x = bounds.x;
-            this.mcFrame2.y = bounds.y;
-            this.mcFrame.x = this.mcFrame2.x + sidebarWidth;
-            this.mcFrame.y = this.mcFrame2.y;
+            if (Capabilities.playerType == EnumPlayerType.DESKTOP && this._sidebar) {
+                // The sidebar's controls are laid out relative to mcFrame2 inside _sidebar, which carries the position and scale.
+                var sidebarScale:Number = Math.min(DisplayScaler.getUIScale(), bounds.height / this.mcFrame2.height);
+                this._sidebar.x = bounds.x;
+                this._sidebar.y = bounds.y;
+                this._sidebar.scaleX = this._sidebar.scaleY = sidebarScale;
+                this.mcFrame2.x = 0;
+                this.mcFrame2.y = 0;
+                sidebarWidth *= sidebarScale;
+            }
+            else {
+                this.mcFrame2.x = bounds.x;
+                this.mcFrame2.y = bounds.y;
+            }
+            this.mcFrame.x = bounds.x + sidebarWidth;
+            this.mcFrame.y = bounds.y;
             this.mcFrame.width = Math.max(1, bounds.width - sidebarWidth);
             this.mcFrame.height = Math.max(1, bounds.height);
             this.mcMask.x = this.mcFrame.x;
             this.mcMask.y = this.mcFrame.y;
             this.mcMask.mcMask.width = this.mcFrame.width;
             this.mcMask.mcMask.height = this.mcFrame.height;
-            this.mcBuffHolder.x = this.mcMask.x + this.mcMask.mcMask.width - 70;
-            this.mcBuffHolder.y = this.mcMask.y + (this._fullScreen ? 28 : 30);
+            if (Capabilities.playerType == EnumPlayerType.DESKTOP && this._sidebar) {
+                // Icons run left and down from the holder's origin; scale them and their margin from the terrain's top-right corner.
+                var buffScale:Number = this._sidebar.scaleX;
+                this.mcBuffHolder.scaleX = this.mcBuffHolder.scaleY = buffScale;
+                this.mcBuffHolder.x = this.mcMask.x + this.mcMask.mcMask.width - 70 * buffScale;
+                this.mcBuffHolder.y = this.mcMask.y + (this._fullScreen ? 28 : 30) * buffScale;
+            }
+            else {
+                this.mcBuffHolder.x = this.mcMask.x + this.mcMask.mcMask.width - 70;
+                this.mcBuffHolder.y = this.mcMask.y + (this._fullScreen ? 28 : 30);
+            }
             this.mcInfo.x = this.mcFrame2.x + 20;
             this.mcInfo.y = this.mcFrame2.y + 270;
             this.bHome.x = this.mcFrame2.x + 20;
@@ -172,12 +212,64 @@ package com.monsters.maproom_advanced {
             this.mcOutposts.y = this.mcFrame2.y + 162;
         }
 
+        /**
+         * Android: gathers the sidebar's frame and controls into one sprite, in their original stacking
+         * order and at the frame's place in the popup, so ApplyWindowBounds can scale them together.
+         * mcFrame2's border pieces are added beside it by frame.Setup, so they land in the sprite too.
+         */
+        private function BuildSidebar():void {
+            var parts:Array = [this.mcFrame2, this.mcR1, this.mcR2, this.mcR3, this.mcR4, this.mcOutposts, this.bHome, this.bJump, this.bBookmarks, this.mcInfo];
+            var part:DisplayObject;
+            this._sidebar = new Sprite();
+            this.addChildAt(this._sidebar, this.getChildIndex(this.mcFrame2));
+            for each (part in parts.sort(this.CompareChildIndex)) {
+                this._sidebar.addChild(part);
+            }
+        }
+
+        /**
+         * Orders two of this popup's children by their position in its display list.
+         *
+         * @param {DisplayObject} first - A child of this popup
+         * @param {DisplayObject} second - Another child of this popup
+         * @returns {int} Negative if first is below second
+         */
+        private function CompareChildIndex(first:DisplayObject, second:DisplayObject):int {
+            return this.getChildIndex(first) - this.getChildIndex(second);
+        }
+
+        /**
+         * Android: centres a map popup on the visible terrain and scales it up to the UI scale, capped
+         * so it fits the terrain, with the same grow-in as POPUPSETTINGS.ScaleUp. Centres the popup's
+         * drawn bounds rather than its origin, since some (PopupInfoMine) are not drawn around it.
+         *
+         * @param {DisplayObject} popup - A popup just added to this map window
+         */
+        private function PresentPopup(popup:DisplayObject):void {
+            if (Capabilities.playerType == EnumPlayerType.DESKTOP) {
+                var terrain:Rectangle = this.mcMask.mcMask.getBounds(this);
+                var size:Rectangle = popup.getBounds(popup);
+                var scale:Number = Math.min(DisplayScaler.getUIScale(), terrain.width * 0.95 / size.width, terrain.height * 0.95 / size.height);
+
+                popup.x = terrain.x + terrain.width / 2 - (size.x + size.width / 2) * scale;
+                popup.y = terrain.y + terrain.height / 2 - (size.y + size.height / 2) * scale;
+                popup.scaleX = popup.scaleY = scale * 0.9;
+                TweenLite.to(popup, 0.2, {"scaleX": scale, "scaleY": scale, "ease": Quad.easeOut});
+            }
+        }
+
         public function MapRoomPopup() {
             super();
             POPUPSETTINGS.FitBackdrop(this);
             this._fullScreen = GLOBAL.isFullScreen;
+            if (Capabilities.playerType == EnumPlayerType.DESKTOP) {
+                this.BuildSidebar();
+            }
             this.ApplyWindowBounds(GetWindowBounds(GLOBAL._ROOT.stage.stageWidth, GLOBAL.GetGameHeight(), this._fullScreen, GLOBAL._SCREENCENTER));
             mcFrame.Setup(true, true, true, 0, 0);
+            if (Capabilities.playerType == EnumPlayerType.DESKTOP && this._sidebar) {
+                mcFrame.ScaleButtons(this._sidebar.scaleX);
+            }
             mcFrame2.Setup(false);
             mcInfo.visible = false;
             mcMask.mcMask.mouseEnabled = false;
@@ -242,12 +334,21 @@ package com.monsters.maproom_advanced {
             var hex:Rectangle = this._fallbackHomeCell.mc.mcHit.getBounds(this._fallbackHomeCell);
             this._hexCenter = new Point(hex.x + hex.width / 2, hex.y + hex.height / 2);
             this._cellContainer = new MovieClip();
+            if (Capabilities.playerType == EnumPlayerType.DESKTOP) {
+                this._zoomLayer = new Sprite();
+                this._zoomLayer.addChild(this._cellContainer);
+                this.mcMask.mcBG.addChild(this._zoomLayer);
+                this.SetZoom(isNaN(s_ZoomScale) ? DisplayScaler.getUIScale() : s_ZoomScale);
+                GLOBAL._ROOT.stage.addEventListener(TransformGestureEvent.GESTURE_ZOOM, this.OnGestureZoom);
+            }
+            else {
+                this.mcMask.mcBG.addChild(this._cellContainer);
+            }
             this._cellLookup = {};
             this.ResetGridOrigin(MapRoom._homePoint);
             this.LayoutCells(true);
             this._cellContainer.addEventListener(MouseEvent.MOUSE_DOWN, this.ContainerClick);
             GLOBAL._ROOT.stage.addEventListener(MouseEvent.MOUSE_UP, this.ContainerRelease);
-            this.mcMask.mcBG.addChild(this._cellContainer);
         }
 
         public static function get instance():MapRoomPopup {
@@ -287,6 +388,7 @@ package com.monsters.maproom_advanced {
             popupMC.mcFrame.Setup(true, JumpPopupHide);
             GLOBAL.BlockerAdd(this);
             this.addChild(popupMC);
+            this.PresentPopup(popupMC);
         }
 
         private function HideResourceDisplay():void {
@@ -502,6 +604,12 @@ package com.monsters.maproom_advanced {
 
         public function Cleanup():void {
             removeEventListener(Event.ENTER_FRAME, this.ResizeWindow);
+            if (Capabilities.playerType == EnumPlayerType.DESKTOP) {
+                GLOBAL._ROOT.stage.removeEventListener(TransformGestureEvent.GESTURE_ZOOM, this.OnGestureZoom);
+                if (this._zoomLayer && this._zoomLayer.parent) {
+                    this._zoomLayer.parent.removeChild(this._zoomLayer);
+                }
+            }
             var i:int = 0;
             this.HideBookmarkMenu();
 
@@ -653,21 +761,23 @@ package com.monsters.maproom_advanced {
         /**
          * Fits the cell pool to the visible terrain. Centres _gridOrigin in the map window (plus any
          * pan offset), recalculates the recycle bounds and rebuilds the pool when its size changes.
-         * Measures in mcBG's space because the terrain layer carries its own authored scale. The
-         * column count stays even so recycled columns keep their vertical stagger.
+         * Measures in the space of the cell container's parent: mcBG, whose terrain layer carries its
+         * own authored scale, or on Android the pinch zoom layer inside it, so zooming out simply fits
+         * more cells. The column count stays even so recycled columns keep their vertical stagger.
          *
          * @param {Boolean} forceRebuild - Rebuild even when the pool size is unchanged, e.g. after a jump
          * @returns {Boolean} Whether the pool was rebuilt
          */
         private function LayoutCells(forceRebuild:Boolean):Boolean {
-            var viewport:Rectangle = this.mcMask.mcMask.getBounds(this.mcMask.mcBG);
+            var viewport:Rectangle = this.mcMask.mcMask.getBounds(this._cellContainer.parent);
 
             var columnStep:Number = this._cellWidth * COLUMN_STEP_RATIO;
             var columns:int = 2 * Math.ceil(viewport.width / (2 * columnStep)) + SPARE_COLUMNS;
             var rows:int = Math.ceil(viewport.height / this._cellHeight) + SPARE_ROWS;
 
-            var gridCenterX:Number = viewport.x + viewport.width / 2 - this._hexCenter.x;
-            var gridCenterY:Number = viewport.y + viewport.height / 2 - this._hexCenter.y;
+            var gridCenter:Point = this.GridCenter(viewport);
+            var gridCenterX:Number = gridCenter.x;
+            var gridCenterY:Number = gridCenter.y;
 
             var poolWidth:Number = columns * columnStep;
             var poolHeight:Number = rows * this._cellHeight;
@@ -685,6 +795,64 @@ package com.monsters.maproom_advanced {
             this._cellCountY = rows;
             this.RebuildCellPool(columnStep);
             return true;
+        }
+
+        /**
+         * Where the cell container sits, in its parent's space, to put _gridOrigin's hex in the
+         * middle of the visible terrain. The pan offset is measured from here.
+         *
+         * @param {Rectangle} viewport - Visible terrain in the cell container's parent's space
+         * @returns {Point} Container position that centres the grid origin
+         */
+        private function GridCenter(viewport:Rectangle):Point {
+            return new Point(viewport.x + viewport.width / 2 - this._hexCenter.x, viewport.y + viewport.height / 2 - this._hexCenter.y);
+        }
+
+        /**
+         * Sets the map's zoom, clamped to MIN_ZOOM (the original size, which also caps how many cells
+         * the pool needs) and MAX_ZOOM, and remembers it for the next time the map opens.
+         *
+         * @param {Number} scale - Requested zoom
+         * @returns {Number} The zoom actually applied
+         */
+        private function SetZoom(scale:Number):Number {
+            scale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, scale));
+            this._zoomLayer.scaleX = this._zoomLayer.scaleY = scale;
+            s_ZoomScale = scale;
+            return scale;
+        }
+
+        /**
+         * Pinch zoom on Android, only when the pinch is centred over the hexes. Keeps the point
+         * between the fingers fixed, stops the pinch from also dragging or clicking the map, then
+         * refits the cell pool to the new visible area.
+         *
+         * @param {TransformGestureEvent} event - GESTURE_ZOOM from the stage
+         */
+        private function OnGestureZoom(event:TransformGestureEvent):void {
+            var pinch:Point = new Point(event.stageX, event.stageY);
+            if (!this.stage || !this.mcMask.mcMask.getBounds(this.stage).containsPoint(pinch)) {
+                return;
+            }
+            // Lifting the fingers sends MOUSE_UP to the cell underneath; _dragged makes Click ignore it.
+            this._cellContainer.removeEventListener(MouseEvent.MOUSE_MOVE, this.ContainerMove);
+            this._dragged = true;
+            this.HideBubble();
+
+            var before:Point = this._zoomLayer.globalToLocal(pinch);
+            var previous:Number = this._zoomLayer.scaleX;
+            if (this.SetZoom(previous * event.scaleX) == previous && event.phase != GesturePhase.END) {
+                return;
+            }
+            var after:Point = this._zoomLayer.globalToLocal(pinch);
+            this._cellContainer.x += after.x - before.x;
+            this._cellContainer.y += after.y - before.y;
+
+            var gridCenter:Point = this.GridCenter(this.mcMask.mcMask.getBounds(this._zoomLayer));
+            this._panOffset.x = this._cellContainer.x - gridCenter.x;
+            this._panOffset.y = this._cellContainer.y - gridCenter.y;
+            this.LayoutCells(false);
+            this.Update();
         }
 
         /**
@@ -809,8 +977,17 @@ package com.monsters.maproom_advanced {
         }
 
         private function ContainerMove(param1:MouseEvent = null):void {
-            var newX:int = int(this._containerClickPoint.x - this._mouseClickPoint.x + this.mouseX);
-            var newY:int = int(this._containerClickPoint.y - this._mouseClickPoint.y + this.mouseY);
+            var newX:int;
+            var newY:int;
+            if (Capabilities.playerType == EnumPlayerType.DESKTOP) {
+                // The container lives in the pinch zoom layer, so the finger's movement is divided by the zoom to keep the map under it.
+                newX = int(this._containerClickPoint.x + (this.mouseX - this._mouseClickPoint.x) / this._zoomLayer.scaleX);
+                newY = int(this._containerClickPoint.y + (this.mouseY - this._mouseClickPoint.y) / this._zoomLayer.scaleY);
+            }
+            else {
+                newX = int(this._containerClickPoint.x - this._mouseClickPoint.x + this.mouseX);
+                newY = int(this._containerClickPoint.y - this._mouseClickPoint.y + this.mouseY);
+            }
             var wasDragged:Boolean = this._dragged;
             var cameraMoved:Boolean = this._cellContainer.x != newX || this._cellContainer.y != newY;
 
@@ -1192,6 +1369,7 @@ package com.monsters.maproom_advanced {
                 this._popupInfoMine.Setup(param1);
                 GLOBAL.BlockerAdd(this);
                 this.addChild(this._popupInfoMine);
+                this.PresentPopup(this._popupInfoMine);
             }
             this._dragged = false;
         }
@@ -1212,6 +1390,7 @@ package com.monsters.maproom_advanced {
                 this._popupInfoEnemy.Setup(param1, param2);
                 GLOBAL.BlockerAdd(this);
                 this.addChild(this._popupInfoEnemy);
+                this.PresentPopup(this._popupInfoEnemy);
             }
             this._dragged = false;
         }
@@ -1230,6 +1409,7 @@ package com.monsters.maproom_advanced {
                 this._popupInfoViewOnly.Setup(param1, param2);
                 GLOBAL.BlockerAdd(this);
                 this.addChild(this._popupInfoViewOnly);
+                this.PresentPopup(this._popupInfoViewOnly);
             }
             this._dragged = false;
         }
@@ -1251,6 +1431,7 @@ package com.monsters.maproom_advanced {
                 this._popupInfoEnemy.Setup(param1);
                 GLOBAL.BlockerAdd(this);
                 this.addChild(this._popupInfoEnemy);
+                this.PresentPopup(this._popupInfoEnemy);
             }
             this._dragged = false;
         }
@@ -1265,6 +1446,7 @@ package com.monsters.maproom_advanced {
             this._popupMonsters.Setup(param1, param2);
             GLOBAL.BlockerAdd(this);
             this.addChild(this._popupMonsters);
+            this.PresentPopup(this._popupMonsters);
         }
 
         public function HideMonstersA():void {
@@ -1281,6 +1463,7 @@ package com.monsters.maproom_advanced {
             this._popupMonstersB.Setup(param1, param2);
             GLOBAL.BlockerAdd(this);
             this.addChild(this._popupMonstersB);
+            this.PresentPopup(this._popupMonstersB);
         }
 
         public function HideMonstersB():void {
@@ -1298,6 +1481,7 @@ package com.monsters.maproom_advanced {
                 this._popupAttackA.Setup(param1);
                 GLOBAL.BlockerAdd(this);
                 this.addChild(this._popupAttackA);
+                this.PresentPopup(this._popupAttackA);
             }
             else if (param1._protected) {
                 GLOBAL.Message(KEYS.Get("newmap_dp"));
@@ -1350,7 +1534,12 @@ package com.monsters.maproom_advanced {
                     menuItem.tName.htmlText = MapRoom._bookmarks[i].name;
                     menuItem.visible = true;
                     this._popupBookmarkMenu[i] = menuItem;
-                    this.addChild(this._popupBookmarkMenu[i]);
+                    if (Capabilities.playerType == EnumPlayerType.DESKTOP && this._sidebar) {
+                        this._sidebar.addChild(this._popupBookmarkMenu[i]);
+                    }
+                    else {
+                        this.addChild(this._popupBookmarkMenu[i]);
+                    }
                     i++;
                 }
                 this._menuShown = true;
@@ -1438,6 +1627,7 @@ package com.monsters.maproom_advanced {
             this._popupBookmarkAdd.bSave.addEventListener(MouseEvent.CLICK, this.HideBookmarkAddPopupWithAdd);
             GLOBAL.BlockerAdd(this);
             this.addChild(this._popupBookmarkAdd);
+            this.PresentPopup(this._popupBookmarkAdd);
         }
 
         public function ShowRelocateMePopup(param1:MapRoomCell):void {
@@ -1445,6 +1635,7 @@ package com.monsters.maproom_advanced {
             this._popupRelocateMe.Setup(param1);
             GLOBAL.BlockerAdd(this);
             this.addChild(this._popupRelocateMe);
+            this.PresentPopup(this._popupRelocateMe);
         }
 
         public function HideBookmarkAddPopup(param1:MouseEvent = null):void {
@@ -1560,6 +1751,18 @@ package com.monsters.maproom_advanced {
                     _loc7_.mcArrow.x = 60;
                 }
                 _loc7_.y = this.mcBuffHolder.y + (_loc2_.y + _loc2_.height + 4);
+                if (Capabilities.playerType == EnumPlayerType.DESKTOP && this._sidebar) {
+                    // The icons are scaled with mcBuffHolder on Android, so scale the tooltip and its offsets to match.
+                    var buffScale:Number = this.mcBuffHolder.scaleX;
+                    var buffTooltip:bubblepopupBuff = _loc7_;
+                    var buffIcon:MovieClip = _loc2_;
+                    buffTooltip.scaleX = buffTooltip.scaleY = buffScale;
+                    buffTooltip.x = this.mcBuffHolder.x + (buffIcon.x + buffIcon.width / 2) * buffScale;
+                    if (buffTooltip.x >= this.mcBuffHolder.x) {
+                        buffTooltip.x -= 60 * buffScale;
+                    }
+                    buffTooltip.y = this.mcBuffHolder.y + (buffIcon.y + buffIcon.height + 4) * buffScale;
+                }
             }
             else {
                 bubblepopupBuff(this._popupBuff).Update(_loc3_, _loc4_);
@@ -1623,6 +1826,9 @@ package com.monsters.maproom_advanced {
             this.BuffHide(null);
             this.ApplyWindowBounds(bounds);
             this.mcFrame.Setup(true, true, true, 0, 0);
+            if (Capabilities.playerType == EnumPlayerType.DESKTOP && this._sidebar) {
+                this.mcFrame.ScaleButtons(this._sidebar.scaleX);
+            }
             this.mcFrame2.resize();
 
             if (this.LayoutCells(false)) {

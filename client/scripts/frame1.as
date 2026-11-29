@@ -171,6 +171,26 @@ package {
             this.visible = false;
         }
 
+        /**
+         * Scales the close, help and fullscreen buttons that Setup placed along the top edge, about the
+         * frame's top-right corner, so the row keeps its spacing and its place on the corner. Call after
+         * every Setup, which redraws them at their original size. Used by the Android map window.
+         *
+         * @param {Number} scale - Scale for the buttons
+         */
+        public function ScaleButtons(scale:Number):void {
+            var cornerX:Number = x + width;
+            var cornerY:Number = y;
+
+            for each (var button:Bitmap in [this._buttonClose, this._buttonHelp, this._buttonFullScreen]) {
+                if (button) {
+                    button.x = cornerX + (button.x - cornerX) * scale;
+                    button.y = cornerY + (button.y - cornerY) * scale;
+                    button.scaleX = button.scaleY = scale;
+                }
+            }
+        }
+
         public function Clear():void {
             if (Boolean(this._bottomLeft) && Boolean(this._bottomLeft.bitmapData)) {
                 this._bottomLeft.bitmapData.dispose();
