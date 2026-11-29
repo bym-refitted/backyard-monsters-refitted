@@ -129,7 +129,7 @@ package com.monsters.replayableEvents.attacking.monsterMadness {
             x = int(GLOBAL._SCREEN.x + 5 + 30);
             y = int(GLOBAL._SCREEN.y + GLOBAL._SCREEN.height - mcHit.height - 10);
             if (Boolean(Chat._bymChat) && Boolean(Chat._bymChat.chatBox.background)) {
-                y = int(Chat._bymChat.y + Chat._bymChat.chatBox.y + Chat._bymChat.chatBox.background.y - 53);
+                y = int(Chat._bymChat.backgroundTop - 53);
             }
         }
     }

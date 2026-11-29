@@ -39,6 +39,7 @@ package {
     import gs.TweenLite;
     import gs.easing.Cubic;
     import com.monsters.enums.EnumPlayerType;
+    import utils.DisplayScaler;
 
     public class GLOBAL {
         public static var serverUrl:String = CONFIG::SERVER_URL;
@@ -1931,7 +1932,12 @@ package {
                 _SCREENHUD = new Point(_SCREEN.x, UI_BOTTOM._missions.y + UI_BOTTOM._missions.frame.y * UI_BOTTOM._missions.scaleY);
             }
             if (Chat._chatInited && Chat._bymChat && !Chat._bymChat._open) {
-                _SCREENHUDLEFT = new Point(_SCREEN.x, _SCREEN.y + _SCREEN.height - 30 - 0);
+                if (Capabilities.playerType == EnumPlayerType.DESKTOP) {
+                    _SCREENHUDLEFT = new Point(_SCREEN.x, _SCREEN.y + _SCREEN.height - int(30 * DisplayScaler.getUIScale()));
+                }
+                else {
+                    _SCREENHUDLEFT = new Point(_SCREEN.x, _SCREEN.y + _SCREEN.height - 30 - 0);
+                }
             }
             if (MAP._GROUND) {
                 MAP.instance.resizeViewRect();

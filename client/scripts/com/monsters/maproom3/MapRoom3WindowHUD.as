@@ -351,7 +351,7 @@ package com.monsters.maproom3 {
             var scale:Number = DisplayScaler.getUIScale();
             this.m_LeftMenuButtonsBar.x = int(GLOBAL._SCREEN.x / scale);
             if (Chat._bymChat != null && Chat._bymChat.chatBox != null && Chat._bymChat.chatBox.background != null) {
-                this.m_LeftMenuButtonsBar.y = int((Chat._bymChat.y + Chat._bymChat.chatBox.y + Chat._bymChat.chatBox.background.y) / scale - this.m_LeftMenuButtonsContainerBackground.height);
+                this.m_LeftMenuButtonsBar.y = int(Chat._bymChat.backgroundTop / scale - this.m_LeftMenuButtonsContainerBackground.height);
             }
             else {
                 this.m_LeftMenuButtonsBar.y = int(GLOBAL._SCREEN.y / scale + GLOBAL._SCREEN.height / scale - this.m_LeftMenuButtonsContainerBackground.height);

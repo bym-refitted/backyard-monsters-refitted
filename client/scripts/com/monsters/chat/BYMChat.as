@@ -9,6 +9,9 @@ package com.monsters.chat {
     import gs.TweenLite;
     import com.monsters.chat.ChatData;
     import com.monsters.chat.impl.ws.WSChatSystem;
+    import com.monsters.enums.EnumPlayerType;
+    import flash.system.Capabilities;
+    import utils.DisplayScaler;
 
     public class BYMChat extends Sprite {
 
@@ -779,6 +782,20 @@ package com.monsters.chat {
             }
         }
 
+        /**
+         * Top edge of the chat's background in the chat's parent space, for UI that sits on top of the chat
+         * bar (event bars, the Map Room 3 left buttons). On Android the chat clip is scaled, so the
+         * background's offsets inside it are scaled too.
+         *
+         * @returns {Number} The y of the chat background's top edge
+         */
+        public function get backgroundTop():Number {
+            if (Capabilities.playerType == EnumPlayerType.DESKTOP) {
+                return y + (this.chatBox.y + this.chatBox.background.y) * scaleY;
+            }
+            return y + this.chatBox.y + this.chatBox.background.y;
+        }
+
         public function position():void {
             var _loc6_:int = 0;
             var _loc7_:int = 0;
@@ -789,8 +806,17 @@ package com.monsters.chat {
             var _loc5_:Rectangle = new Rectangle(0 - (_loc1_ - GLOBAL._SCREENINIT.width) / 2 + 0, 0 - (_loc2_ - GLOBAL._SCREENINIT.height) / 2 + _loc4_, _loc1_, _loc2_);
             this._hideX = _loc5_.x;
             this._showX = _loc5_.x;
-            this._showY = GLOBAL._SCREENINIT.height + (_loc2_ - GLOBAL._SCREENINIT.height) / 2 - 30;
-            this._hideY = GLOBAL._SCREENINIT.height + (_loc2_ - GLOBAL._SCREENINIT.height) / 2 - 30;
+            if (Capabilities.playerType == EnumPlayerType.DESKTOP) {
+                var uiScale:Number = DisplayScaler.getUIScale();
+                var screenBottom:Number = GLOBAL._SCREENINIT.height + (GLOBAL._ROOT.stage.stageHeight - GLOBAL._SCREENINIT.height) / 2;
+                scaleX = scaleY = uiScale;
+                this._showY = screenBottom - int(30 * uiScale);
+                this._hideY = screenBottom - int(30 * uiScale);
+            }
+            else {
+                this._showY = GLOBAL._SCREENINIT.height + (_loc2_ - GLOBAL._SCREENINIT.height) / 2 - 30;
+                this._hideY = GLOBAL._SCREENINIT.height + (_loc2_ - GLOBAL._SCREENINIT.height) / 2 - 30;
+            }
             this._hideX += _loc3_;
             this._showX += _loc3_;
             this._showY += _loc4_;

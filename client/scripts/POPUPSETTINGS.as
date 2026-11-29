@@ -1,8 +1,10 @@
 package {
     import flash.display.DisplayObject;
     import flash.display.DisplayObjectContainer;
+    import com.monsters.enums.EnumPlayerType;
     import flash.display.Shape;
     import flash.geom.Rectangle;
+    import flash.system.Capabilities;
     import gs.TweenLite;
     import gs.easing.Quad;
     import utils.DisplayScaler;
@@ -30,10 +32,19 @@ package {
                 if (backdrop) {
                     var artwork:Rectangle = backdrop.getBounds(backdrop);
                     var scale:Number = Math.max(1, GLOBAL._ROOT.stage.stageWidth / artwork.width,
-                        GLOBAL.GetGameHeight() / artwork.height);
-                    backdrop.scaleX = backdrop.scaleY = scale;
-                    backdrop.x = GLOBAL._SCREENCENTER.x - popup.x - (artwork.x + artwork.width / 2) * scale;
-                    backdrop.y = GLOBAL._SCREENCENTER.y - popup.y - (artwork.y + artwork.height / 2) * scale;
+                            GLOBAL.GetGameHeight() / artwork.height);
+                    if (Capabilities.playerType == EnumPlayerType.DESKTOP) {
+                        var popupScale:Number = popup.scaleX;
+                        scale /= popupScale;
+                        backdrop.scaleX = backdrop.scaleY = scale;
+                        backdrop.x = (GLOBAL._SCREENCENTER.x - popup.x) / popupScale - (artwork.x + artwork.width / 2) * scale;
+                        backdrop.y = (GLOBAL._SCREENCENTER.y - popup.y) / popupScale - (artwork.y + artwork.height / 2) * scale;
+                    }
+                    else {
+                        backdrop.scaleX = backdrop.scaleY = scale;
+                        backdrop.x = GLOBAL._SCREENCENTER.x - popup.x - (artwork.x + artwork.width / 2) * scale;
+                        backdrop.y = GLOBAL._SCREENCENTER.y - popup.y - (artwork.y + artwork.height / 2) * scale;
+                    }
                     return;
                 }
             }

@@ -1,12 +1,14 @@
 package com.monsters.replayableEvents {
     import com.monsters.chat.Chat;
     import com.monsters.display.ImageCache;
+    import com.monsters.enums.EnumPlayerType;
     import com.monsters.event_store.EventStorePopup;
     import com.monsters.maproom3.MapRoom3;
     import flash.display.Bitmap;
     import flash.display.BitmapData;
     import flash.display.DisplayObject;
     import flash.events.MouseEvent;
+    import flash.system.Capabilities;
 
     public class Maproom3EventHUD extends MR3EventHUD_CLIP implements IReplayableEventUI {
 
@@ -88,7 +90,13 @@ package com.monsters.replayableEvents {
                 y -= this.height;
             }
             else if (Chat._bymChat && Chat._bymChat.chatBox && Boolean(Chat._bymChat.chatBox.background)) {
-                y = Chat._bymChat.y + Chat._bymChat.chatBox.background.y;
+                if (Capabilities.playerType == EnumPlayerType.DESKTOP) {
+                    // The chat clip is scaled on Android, so the background's offset inside it is too.
+                    y = Chat._bymChat.y + Chat._bymChat.chatBox.background.y * Chat._bymChat.scaleY;
+                }
+                else {
+                    y = Chat._bymChat.y + Chat._bymChat.chatBox.background.y;
+                }
                 y -= this.height;
             }
             else {

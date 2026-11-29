@@ -148,7 +148,7 @@ package com.monsters.replayableEvents {
             x = int(GLOBAL._SCREEN.x);
             y = int(GLOBAL._SCREEN.y + (GLOBAL._SCREEN.height - mcBackground.height));
             if (Chat._bymChat && Chat._bymChat.chatBox && Boolean(Chat._bymChat.chatBox.background)) {
-                y = int(Chat._bymChat.y + Chat._bymChat.chatBox.y + Chat._bymChat.chatBox.background.y - mcBackground.height);
+                y = int(Chat._bymChat.backgroundTop - mcBackground.height);
             }
         }
 
