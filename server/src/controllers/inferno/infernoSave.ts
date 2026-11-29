@@ -14,6 +14,7 @@ import { logger } from "../../utils/logger.js";
 import { BaseSaveSchema } from "../../schemas/BaseSaveSchema.js";
 import { academyHandler } from "../base/save/handlers/academyHandler.js";
 import { attackLootHandler } from "../base/save/handlers/attackLootHandler.js";
+import { attackerSiegeHandler } from "../base/save/handlers/attackerSiegeHandler.js";
 import { buildingDataHandler } from "../base/save/handlers/buildingDataHandler.js";
 import { defenderLootHandler } from "../base/save/handlers/defenderLootHandler.js";
 import { purchaseHandler } from "../base/save/handlers/purchaseHandler.js";
@@ -91,6 +92,12 @@ export const infernoSave: KoaController = async (ctx) => {
           } else {
             baseSave[SaveKeys.BUILDINGDATA] = saveData.buildingdata;
           }
+          break;
+
+        // Inferno attacks can't use siege weapons, but the client still sends them. Without this
+        // case the default below would write the attacker's weapons onto the defender's save.
+        case SaveKeys.ATTACKERSIEGE:
+          if (isAttack) attackerSiegeHandler(saveData.attackersiege, userSave);
           break;
 
         default:

@@ -116,11 +116,11 @@ export const getArea: KoaController = async (ctx) => {
       map_version: MapRoomVersion.V2,
       x: {
         $gte: currentX,
-        $lte: currentX + width,
+        $lt: currentX + width,
       },
       y: {
         $gte: currentY,
-        $lte: currentY + height,
+        $lt: currentY + height,
       },
     },
     { populate: ["save"], fields: CELL_SAVE_FIELDS }
@@ -166,10 +166,10 @@ export const getArea: KoaController = async (ctx) => {
 
   // Then, fill the remaining cells in-memory
   const noise = generateNoise(worldid);
-  for (let cellX = currentX; cellX <= currentX + width; cellX++) {
+  for (let cellX = currentX; cellX < currentX + width; cellX++) {
     // Ensure the cellX object exists in the cells map to append the cellY object to it
     if (!cells[cellX]) cells[cellX] = {};
-    for (let cellY = currentY; cellY <= currentY + height; cellY++) {
+    for (let cellY = currentY; cellY < currentY + height; cellY++) {
       // The cell already exists, skip it
       if (cells[cellX][cellY]) continue;
       const terrainHeight = getTerrainHeight(noise, cellX, cellY);

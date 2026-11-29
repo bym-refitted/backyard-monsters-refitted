@@ -14,6 +14,7 @@ import { academyHandler } from "./handlers/academyHandler.js";
 import { BaseType } from "../../../enums/Base.js";
 import { permissionErr, saveFailureErr } from "../../../errors/errors.js";
 import { attackLootHandler } from "./handlers/attackLootHandler.js";
+import { attackerSiegeHandler } from "./handlers/attackerSiegeHandler.js";
 import { krallenHandler } from "./handlers/krallenHandler.js";
 import { addKrallenLoot } from "../../../services/events/krallen/krallenLoot.js";
 import { defenderLootHandler } from "./handlers/defenderLootHandler.js";
@@ -143,9 +144,7 @@ export const baseSave: KoaController = async (ctx) => {
         break;
 
       case SaveKeys.ATTACKERSIEGE:
-        if (isAttack) {
-          userSave.siege = saveData.attackersiege;
-        }
+        if (isAttack) attackerSiegeHandler(saveData.attackersiege, userSave);
         break;
 
       case SaveKeys.KRALLEN:

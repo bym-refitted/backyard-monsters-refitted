@@ -18,11 +18,11 @@ import type { Context } from "koa";
 const byUser = (prefixKey: string) => async (ctx: Context) => `${prefixKey}|${ctx.authUser?.userid ?? ctx.ip}`;
 
 /**
- * Rate limit for MR2 getarea - 120 requests per minute per user.
+ * Rate limit for MR2 getarea - 240 requests per minute per user.
  */
 export const getAreaLimiter = RateLimit.middleware({
   interval: { min: 1 },
-  max: 120,
+  max: 240,
   prefixKey: "getarea",
   keyGenerator: byUser("getarea"),
   handler: async (ctx: Context) => {

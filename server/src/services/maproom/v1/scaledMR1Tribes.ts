@@ -8,6 +8,7 @@ import { postgres } from "../../../server.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { BaseSaveSchema } from "../../../schemas/BaseSaveSchema.js";
 import { attackLootHandler } from "../../../controllers/base/save/handlers/attackLootHandler.js";
+import { attackerSiegeHandler } from "../../../controllers/base/save/handlers/attackerSiegeHandler.js";
 import { MR1_TRIBES_MAP } from "../../../game-data/tribes/v1/index.js";
 
 type BaseSaveData = z.infer<typeof BaseSaveSchema>;
@@ -67,6 +68,10 @@ export const scaledMR1Tribes = async (user: User, saveData: BaseSaveData) => {
 
       case SaveKeys.ATTACKLOOT:
         if (value) attackLootHandler(value, userSave);
+        break;
+
+      case SaveKeys.ATTACKERSIEGE:
+        attackerSiegeHandler(saveData.attackersiege, userSave);
         break;
     }
   }

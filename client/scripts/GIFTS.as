@@ -25,24 +25,70 @@ package {
             super();
         }
 
-        public static function Process(param1:*):void {
-            var _loc2_:Array = null;
-            var _loc3_:Number = NaN;
-            var _loc4_:int = 0;
-            var _loc5_:int = 0;
+        /**
+         * Opens each mystery sack waiting for the player. A sack is usually 2-4% of their storage
+         * capacity for one random resource, and 7-12% a quarter of the time.
+         *
+         * @param gifts The waiting gifts from the base load: [gift id, sender name, sender id, sender picture].
+         */
+        public static function Process(gifts:*):void {
+            var gift:Array = null;
+            var capacityShare:Number = NaN;
+            var resourceId:int = 0;
+            var giftValue:int = 0;
+
             if (TUTORIAL._stage >= 69) {
-                for each (_loc2_ in param1) {
-                    if (Math.random() * 100 > 75) {
-                        _loc3_ = 0.07 + Math.random() * 0.05;
+                for each (gift in gifts) {
+                    var sackRandom:Function = SeededRandom(int(gift[0]));
+                    // if (Math.random() * 100 > 75) {
+                    if (sackRandom() * 100 > 75) {
+                        // capacityShare = 0.07 + Math.random() * 0.05;
+                        capacityShare = 0.07 + sackRandom() * 0.05;
                     }
                     else {
-                        _loc3_ = 0.02 + Math.random() * 0.02;
+                        // capacityShare = 0.02 + Math.random() * 0.02;
+                        capacityShare = 0.02 + sackRandom() * 0.02;
                     }
-                    _loc4_ = 1 + Math.random() * 4;
-                    _loc5_ = BASE._resources["r" + _loc4_ + "max"] * _loc3_;
-                    Show(_loc4_, _loc2_[0], _loc2_[1], _loc2_[2], _loc2_[3], _loc5_);
+                    // resourceId = 1 + Math.random() * 4;
+                    resourceId = 1 + sackRandom() * 4;
+                    giftValue = BASE._resources["r" + resourceId + "max"] * capacityShare;
+                    Show(resourceId, gift[0], gift[1], gift[2], gift[3], giftValue);
                 }
             }
+        }
+
+        /**
+         * A random number generator seeded by a gift's id, so a sack rolls the same contents every
+         * time it is shown. Rolling with Math.random() let a player close the game before the save
+         * went out and reroll the sack on the next load.
+         *
+         * The id is mixed through Park-Miller (exact in a Number) before xorshift32, so sacks with
+         * consecutive ids, as "Send to all" makes, roll independently of each other.
+         *
+         * @param giftId The gift's id.
+         * @return A function returning the next number in [0, 1), like Math.random().
+         */
+        private static function SeededRandom(giftId:int):Function {
+            var seed:Number = giftId % 2147483646 + 1;
+
+            for (var mix:int = 0; mix < 4; mix++) {
+                seed = seed * 16807 % 2147483647;
+            }
+
+            var state:uint = uint(seed);
+
+            var next:Function = function():Number {
+                state ^= state << 13;
+                state ^= state >>> 17;
+                state ^= state << 5;
+                return state / 4294967296;
+            };
+
+            for (var warmUp:int = 0; warmUp < 4; warmUp++) {
+                next();
+            }
+
+            return next;
         }
 
         public static function ProcessAcceptedGifts(param1:Array):void {

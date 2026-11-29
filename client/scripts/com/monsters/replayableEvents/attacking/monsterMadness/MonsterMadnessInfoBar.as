@@ -1,6 +1,7 @@
 package com.monsters.replayableEvents.attacking.monsterMadness {
     import com.monsters.chat.Chat;
     import com.monsters.display.ImageCache;
+    import com.monsters.ui.UI_BOTTOM;
     import flash.display.Bitmap;
     import flash.display.BitmapData;
     import flash.events.MouseEvent;
@@ -45,7 +46,8 @@ package com.monsters.replayableEvents.attacking.monsterMadness {
             mcBG.gotoAndStop(_loc1_);
             bAction.gotoAndStop(_loc1_);
             this.Update();
-            GLOBAL._layerUI.addChild(this);
+            // GLOBAL._layerUI.addChild(this);
+            UI_BOTTOM.layer.addChild(this);
         }
 
         public function Update():void {
