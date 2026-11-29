@@ -9,14 +9,11 @@ export interface EventDefinition {
   clientScored?: boolean;
   weekly?: boolean;
   countdownDays?: number;
-  closingDays?: number;
 }
 
 export const EVENT_TIME_ZONE = "UTC";
 
 export const COUNTDOWN_DAYS = 7;
-
-export const POST_EVENT_DAYS = 2;
 
 /**
  * Epoch timestamps that force an event to start at a given time, or 0 to leave it
@@ -74,7 +71,6 @@ export const EVENTS: Record<GameEvent, EventDefinition> = {
     clientScored: true,
     weekly: true,
     countdownDays: 1,
-    closingDays: 0,
     runDays: 6,
     enabled: true,
   },
@@ -84,7 +80,6 @@ export const EVENTS: Record<GameEvent, EventDefinition> = {
     clientScored: true,
     weekly: true,
     countdownDays: 1,
-    closingDays: 0,
     runDays: 6,
     enabled: true,
   },

@@ -4,7 +4,6 @@ import {
   EVENT_START_OVERRIDES,
   EVENT_TIME_ZONE,
   EVENTS,
-  POST_EVENT_DAYS,
   SLOT_START_DAY,
 } from "../../../config/EventCalendarConfig.js";
 import { EventSlot, GameEvent } from "../../../enums/GameEvent.js";
@@ -139,8 +138,8 @@ export const getScheduledEvent = (event: GameEvent, now = getCurrentDateTime()):
 };
 
 /**
- * Lists the events players can currently see: counting down, running, or, for the
- * replayable events, showing their closing message.
+ * Lists the events players can currently see: counting down or running. An event
+ * stops showing as soon as its run ends.
  *
  * @param {number} now - The current time
  * @returns {ScheduledEvent[]} The active events
@@ -149,17 +148,12 @@ export const getActiveEvents = (now = getCurrentDateTime()): ScheduledEvent[] =>
   const active: ScheduledEvent[] = [];
 
   for (const event of Object.values(GameEvent)) {
-    const { replayableId, closingDays = POST_EVENT_DAYS } = EVENTS[event];
-
-    const isReplayable = replayableId !== undefined;
-    const closing = isReplayable ? closingDays * SECONDS_PER_DAY : 0;
-
-    const scheduled = getScheduledEvent(event, now - closing);
+    const scheduled = getScheduledEvent(event, now);
 
     if (!scheduled) continue;
 
     const isAnnounced = scheduled.countdown <= now;
-    const isOver = now >= scheduled.end + closing;
+    const isOver = now >= scheduled.end;
 
     if (isAnnounced && !isOver) active.push(scheduled);
   }
