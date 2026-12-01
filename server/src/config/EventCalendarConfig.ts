@@ -55,7 +55,7 @@ export const EVENTS: Record<GameEvent, EventDefinition> = {
     replayableId: 6,
     maxScore: 160_125_000,
     runDays: 4,
-    enabled: false,
+    enabled: true,
   },
   [GameEvent.BRUKKARG_WAR]: {
     replayableId: 5,
