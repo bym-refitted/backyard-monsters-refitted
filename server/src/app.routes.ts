@@ -207,8 +207,8 @@ router.post("/api/:apiVersion/bm/yardplanner/savetemplate", apiVersion, verifyUs
 /**  ────────────────────────────────────────────────
 * 📦 Leaderboards & Attack Logs
 * ──────────────────────────────────────────────── */
-router.get("/api/:apiVersion/worlds", publicReadLimiter, getAvailableWorlds);
-router.get("/api/:apiVersion/leaderboards", publicReadLimiter, getLeaderboards);
+router.get("/api/:apiVersion/worlds", publicReadLimiter("worlds"), getAvailableWorlds);
+router.get("/api/:apiVersion/leaderboards", publicReadLimiter("leaderboards"), getLeaderboards);
 router.get("/api/:apiVersion/attacklogs", verifyUserAuth, getAttackLogs);
 
 /**  ────────────────────────────────────────────────
@@ -246,7 +246,7 @@ router.post("/alliance/changerelationship", verifyUserAuth, logRequest, changeRe
 /**  ────────────────────────────────────────────────
 * 📦 Events - Schedule
 * ──────────────────────────────────────────────── */
-router.get("/api/:apiVersion/events/schedule", publicReadLimiter, eventSchedule);
+router.get("/api/:apiVersion/events/schedule", publicReadLimiter("event-schedule"), eventSchedule);
 
 /**  ────────────────────────────────────────────────
 * 📦 Events - Replayable
