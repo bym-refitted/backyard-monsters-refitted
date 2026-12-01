@@ -86,6 +86,7 @@ import { removeFriend } from "./controllers/friends/removeFriend.js";
 import { sendGift } from "./controllers/gifts/sendGift.js";
 
 import { wildMonsterInvasion } from "./controllers/events/wildMonsterInvasion.js";
+import { eventSchedule } from "./controllers/events/eventSchedule.js";
 import { openHalloweenPumpkin } from "./controllers/events/halloween.js";
 import {
   copyReplayableEventBase,
@@ -241,6 +242,11 @@ router.post("/alliance/deletemessages", verifyUserAuth, logRequest, deleteMessag
 router.post("/alliance/kickmember", verifyUserAuth, logRequest, kickMember);
 router.post("/alliance/promotemember", verifyUserAuth, logRequest, promoteMember);
 router.post("/alliance/changerelationship", verifyUserAuth, logRequest, changeRelationship);
+
+/**  ────────────────────────────────────────────────
+* 📦 Events - Schedule
+* ──────────────────────────────────────────────── */
+router.get("/api/:apiVersion/events/schedule", publicReadLimiter, eventSchedule);
 
 /**  ────────────────────────────────────────────────
 * 📦 Events - Replayable
