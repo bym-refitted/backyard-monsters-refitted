@@ -9,6 +9,7 @@ package com.monsters.replayableEvents.attacking.hellRaisers {
     import com.monsters.replayableEvents.IReplayableEventUI;
     import com.monsters.replayableEvents.Maproom3EventHUD;
     import com.monsters.replayableEvents.ReplayableEvent;
+    import com.monsters.replayableEvents.ReplayableEventHandler;
     import com.monsters.replayableEvents.attacking.hellRaisers.messages.HellRaisersPromoMessage;
     import com.monsters.replayableEvents.attacking.hellRaisers.messages.HellRaisersStartMessage;
     import com.monsters.replayableEvents.attacking.hellRaisers.popups.HellRaisersBattleSummary;
@@ -67,7 +68,21 @@ package com.monsters.replayableEvents.attacking.hellRaisers {
                 // The server awarded the XP with the destroy; only shown here until the next load fetches its score
                 if (_score >= 0)
                     _score += xpEarned;
+
+                ReplayableEventHandler.eventXP += xpEarned;
             }
+        }
+
+        /**
+         * Shows the server's score as the player's XP: the event HUD and the event store read
+         * ReplayableEventHandler.eventXP, which nothing else sets. Until the store spends XP (Phase 4), the XP balance
+         * is the score.
+         */
+        override protected function setScoreFromServer(param1:Object):void {
+            super.setScoreFromServer(param1);
+
+            if (_score >= 0)
+                ReplayableEventHandler.eventXP = _score;
         }
 
         /** Whether the yard loaded is a Moloch yard, scouted or attacked; set by prepareYardLoad. */

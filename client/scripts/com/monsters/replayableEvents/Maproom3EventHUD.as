@@ -57,7 +57,9 @@ package com.monsters.replayableEvents {
                 this.updateState();
             }
             if (this.m_state >= k_duringEventState) {
-                tExperience.text = ">" + GLOBAL.FormatNumber(ReplayableEventHandler.eventXP) + "XP";
+                // tExperience.text = ">" + GLOBAL.FormatNumber(ReplayableEventHandler.eventXP) + "XP";
+                // As the original event HUD showed it: "8265 XP"
+                tExperience.text = GLOBAL.FormatNumber(ReplayableEventHandler.eventXP) + " XP";
                 tCountdown.text = GLOBAL.ToTime(this.m_event.timeUntilNextDate, true, false, false);
             }
             else {
