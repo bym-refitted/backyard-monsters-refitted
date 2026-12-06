@@ -3,7 +3,6 @@ import type z from "zod";
 
 import { attackLootHandler } from "../../../controllers/base/save/handlers/attackLootHandler.js";
 import { monsterUpdateHandler } from "../../../controllers/base/save/handlers/monsterUpdateHandler.js";
-import { Event, type EventBaseState } from "../../../database/models/event.model.js";
 import { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
 import { World } from "../../../database/models/world.model.js";
@@ -21,10 +20,11 @@ import { damageProtection } from "../../maproom/v2/damageProtection.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { getActiveEvents, type ScheduledEvent } from "../calendar/eventCalendar.js";
 import { getBaseDestroyed } from "../replayable/eventBases.js";
+import { addEventScore } from "../replayable/eventScore.js";
 import { cellKey, getGeneratedCells } from "../../maproom/v3/generateCells.js";
 import { getHexNeighbors } from "../../maproom/v3/getHexNeighborOffsets.js";
 import type { Bounds } from "../../maproom/v3/utils/getCellBounds.js";
-import { MOLOCH_YARD_GRID_SIZE, MOLOCH_YARD_LEVELS, MOLOCH_YARD_PAIR_CHANCE } from "../../../config/HellRaisersConfig.js";
+import { MOLOCH_YARD_GRID_SIZE, MOLOCH_YARD_LEVELS, MOLOCH_YARD_PAIR_CHANCE, MOLOCH_YARD_XP } from "../../../config/HellRaisersConfig.js";
 import { CELL_EDGE } from "../../../config/MapRoom3Config.js";
 
 type BaseSaveData = z.infer<typeof BaseSaveSchema>;
@@ -312,7 +312,8 @@ const getOrCreateMolochYardRow = async (yard: MolochYard, worldid: string) => {
  * does for event bases. Stores the attacker's monsters (`monsterupdate`, with each one's health, so hurt monsters need
  * healing and dead ones stay lost), champion and loot on their main save, and the yard's damage on its shared save,
  * as tribe outposts do. When its Under Hall falls the yard is destroyed: it vanishes from the map for everyone until
- * it respawns (see getCells), and the destroy is recorded in the attacker's row for the run.
+ * it respawns (see getCells), and the attacker's event score gains the yard's XP (MOLOCH_YARD_XP, by its level). Every
+ * destroy counts, a respawned yard's too; a destroy can't score twice, as it only happens while `destroyed_at` is unset.
  *
  * Unlike saveEventBaseAttack, it leaves the attacker's siege weapons alone: the client hides them against Moloch
  * yards (UI_TOP, HellRaisers.isInMolochYard), so none can be spent here.
@@ -347,27 +348,12 @@ export const saveMolochYardAttack = async (user: User, saveData: BaseSaveData): 
     if (isDestroyed) {
       yardSave.destroyed = 1;
       row.destroyed_at = new Date();
-      await recordDestroy(user.userid, yard);
+      
+      await addEventScore(user.userid, yard.run, MOLOCH_YARD_XP[yard.level]);
     }
   }
 
   await postgres.em.flush();
 
   return toYardSave(yard, yardSave);
-};
-
-/**
- * Records in the player's row for the run that they destroyed a Moloch yard, which the XP will be awarded from.
- *
- * @param {number} userid - The player
- * @param {MolochYard} yard - The yard
- */
-const recordDestroy = async (userid: number, yard: MolochYard) => {
-  const key = { userid, event: GameEvent.HELL_RAISERS, start_time: yard.run.start };
-  const progress = await postgres.em.findOne(Event, key) ?? postgres.em.create(Event, key);
-
-  const state: EventBaseState = { healthData: {}, destroyed: 1, firstAttackedAt: getCurrentDateTime() };
-
-  progress.bases = { ...progress.bases, [yard.baseid]: state };
-  postgres.em.persist(progress);
 };

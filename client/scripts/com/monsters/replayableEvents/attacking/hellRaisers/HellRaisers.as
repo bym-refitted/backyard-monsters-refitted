@@ -20,10 +20,8 @@ package com.monsters.replayableEvents.attacking.hellRaisers {
 
         private static const k_hellRaisersTribeID:uint = uint("derp");
 
-        /** Moloch's portrait for his yards, the same image the Map Room 3 hover shows for them. */
         public static const MOLOCH_PORTRAIT:String = "worldmap/rollover/tribe_moloch.png";
 
-        /** XP for destroying a Moloch yard, by its level (15 to 55). 15-25 are extrapolated; see docs/hell-raisers-plan.md. */
         private static const k_xpByYardLevel:Object = {15: 19, 20: 28, 25: 42, 30: 66, 35: 78, 40: 138, 45: 220, 50: 330, 55: 395};
 
         public function HellRaisers() {
@@ -49,18 +47,26 @@ package com.monsters.replayableEvents.attacking.hellRaisers {
             return "events/hellraisers/eventHud.png";
         }
 
+        /**
+         * Runs on every base load. The server awards the XP for each Moloch yard destroyed, so the score is fetched
+         * here, as Wrath of the Champion does, and coming home shows it without reloading the game.
+         */
         override protected function onInitialize():void {
             GLOBAL.eventDispatcher.addEventListener(AttackEvent.ATTACK_OVER, this.onAttackEnd);
+            getServerScore();
         }
 
         protected function onAttackEnd(param1:AttackEvent):void {
-            var _loc2_:uint = 0;
+            var xpEarned:uint = 0;
             // if (param1.attackType == k_hellRaisersTribeID) {
             if (isMolochYardAttack()) {
                 // _loc2_ = this.getBasesWorthInXP();
-                _loc2_ = param1.wasBaseDestroyed ? getYardXP() : 0;
-                POPUPS.Push(new HellRaisersBattleSummary(param1.wasBaseDestroyed, _loc2_).graphic);
-                score += _loc2_;
+                xpEarned = param1.wasBaseDestroyed ? getYardXP() : 0;
+                POPUPS.Push(new HellRaisersBattleSummary(param1.wasBaseDestroyed, xpEarned).graphic);
+                // score += _loc2_;
+                // The server awarded the XP with the destroy; only shown here until the next load fetches its score
+                if (_score >= 0)
+                    _score += xpEarned;
             }
         }
 
