@@ -23,7 +23,7 @@ import { getAllianceRoster } from "../../../services/alliance/allianceData.js";
 import { findRelationships } from "../../../services/alliance/relationships.js";
 import { BaseType } from "../../../enums/Base.js";
 import { devConfig } from "../../../config/GameConfig.js";
-import { getHellRaisersRun, getMolochYard, isMolochBaseId } from "../../../services/events/hellRaisers/hellRaiserYards.js";
+import { getHellRaisersRun, getMolochYardsInArea, isMolochBaseId } from "../../../services/events/hellRaisers/hellRaiserYards.js";
 import { molochYardCell } from "./cells/molochYardCell.js";
 
 /**
@@ -152,7 +152,8 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     // =========================================================================
     const coordsList = [...coords.values()];
 
-    const { minX, maxX, minY, maxY } = getCellBounds(coordsList);
+    const bounds = getCellBounds(coordsList);
+    const { minX, maxX, minY, maxY } = bounds;
 
     const dbCells = await postgres.em.find(
       WorldMapCell,
@@ -254,6 +255,7 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     // =========================================================================
     const cellsToReturn = new Map<string, CellData>();
     const hellRaisersRun = getHellRaisersRun();
+    const molochYards = hellRaisersRun ? getMolochYardsInArea(worldid, hellRaisersRun, bounds) : null;
 
     for (const [key, { x, y }] of coords) {
       if (cellsToReturn.has(key)) continue;
@@ -290,9 +292,9 @@ export const getMapRoomCells: KoaController = async (ctx) => {
         }
       }
 
-      const isTribeOutpost = !cell.uid && cell.base_type === EnumYardType.OUTPOST;
+      const isMolochCell = !cell.uid && (!cell.base_type || cell.base_type === EnumYardType.EMPTY || cell.base_type === EnumYardType.OUTPOST);
 
-      const molochYard = hellRaisersRun && isTribeOutpost ? getMolochYard(worldid, x, y, hellRaisersRun) : null;
+      const molochYard = isMolochCell ? molochYards?.get(cellKey(x, y)) : undefined;
       const molochRow = molochYard ? molochRows.get(molochYard.baseid) : undefined;
 
       // A destroyed Moloch yard vanishes until it respawns, as a destroyed tribe outpost does

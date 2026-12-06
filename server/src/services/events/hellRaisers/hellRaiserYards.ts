@@ -9,7 +9,7 @@ import { User } from "../../../database/models/user.model.js";
 import { World } from "../../../database/models/world.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { BaseMode } from "../../../enums/Base.js";
-import { MapRoomVersion } from "../../../enums/MapRoom.js";
+import { MapRoom3, MapRoomVersion } from "../../../enums/MapRoom.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { GameEvent } from "../../../enums/GameEvent.js";
 import { HELL_RAISERS_DESIGNS, hellRaisersYards, type HellRaisersDesign } from "../../../game-data/tribes/events/hellRaisers.js";
@@ -22,7 +22,10 @@ import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { getActiveEvents, type ScheduledEvent } from "../calendar/eventCalendar.js";
 import { getBaseDestroyed } from "../replayable/eventBases.js";
 import { cellKey, getGeneratedCells } from "../../maproom/v3/generateCells.js";
-import { MOLOCH_YARD_LEVEL_STEP, MOLOCH_YARD_MAX_LEVEL, MOLOCH_YARD_MIN_LEVEL, MOLOCH_YARD_SHARE } from "../../../config/HellRaisersConfig.js";
+import { getHexNeighbors } from "../../maproom/v3/getHexNeighborOffsets.js";
+import type { Bounds } from "../../maproom/v3/utils/getCellBounds.js";
+import { MOLOCH_YARD_GRID_SIZE, MOLOCH_YARD_LEVELS, MOLOCH_YARD_PAIR_CHANCE } from "../../../config/HellRaisersConfig.js";
+import { CELL_EDGE } from "../../../config/MapRoom3Config.js";
 
 type BaseSaveData = z.infer<typeof BaseSaveSchema>;
 
@@ -36,6 +39,8 @@ export interface MolochYard {
 }
 
 const MOLOCH_BASEID_PREFIX = 7;
+
+const PERMANENT_YARD_TYPES = new Set<number>([EnumYardType.STRONGHOLD, EnumYardType.RESOURCE, EnumYardType.FORTIFICATION]);
 
 /**
  * Gets the run of Hell-Raisers that is under way. Moloch yards only stand on the map while it runs,
@@ -70,9 +75,70 @@ export const isMolochBaseId = (worldid: string | null | undefined, baseid: strin
 };
 
 /**
- * Works out whether Moloch has raised a yard on a cell in this run. Only random tribe outposts are
- * taken over; player yards, strongholds, resource outposts and defenders never are. The choice is
- * seeded by world, run and cell, so every player in a world sees the same yards.
+ * Whether Moloch may raise a yard on a cell: on the map, and not a stronghold, resource outpost or defender. A tribe
+ * outpost is taken over for the event. Players' cells are left to getCells, which knows them.
+ *
+ * @param {number} x - The cell's x
+ * @param {number} y - The cell's y
+ * @returns {boolean} Whether the cell is open to a Moloch yard
+ */
+const isMolochCell = (x: number, y: number) => {
+  const isOnMap = x >= CELL_EDGE && x < MapRoom3.WIDTH - CELL_EDGE && y >= CELL_EDGE && y < MapRoom3.HEIGHT - CELL_EDGE;
+  const generated = getGeneratedCells().get(cellKey(x, y));
+
+  return isOnMap && !(generated?.type !== undefined && PERMANENT_YARD_TYPES.has(generated.type));
+};
+
+/**
+ * Works out the Moloch yards in one square of the map's grid for a run, as strongholds are spaced: a seeded spot
+ * per MOLOCH_YARD_GRID_SIZE square, and sometimes a second beside it (MOLOCH_YARD_PAIR_CHANCE). Yards only use the
+ * square's top-left cells, leaving its last row and column empty, so yards in different squares are never next to
+ * each other: they stand alone or in pairs, as in the original, without checking their neighbours. Seeded by world,
+ * run and square, so every player in a world sees the same yards.
+ *
+ * @param {string} worldid - The Map Room 3 world
+ * @param {ScheduledEvent} run - The Hell-Raisers run
+ * @param {number} gridX - The square's column
+ * @param {number} gridY - The square's row
+ * @returns {MolochYard[]} The square's yards: none, one or two
+ */
+const getMolochYardsInSquare = (worldid: string, run: ScheduledEvent, gridX: number, gridY: number): MolochYard[] => {
+  const random = alea(`${worldid}|${run.start}|${gridX}|${gridY}`);
+
+  const left = gridX * MOLOCH_YARD_GRID_SIZE;
+  const top = gridY * MOLOCH_YARD_GRID_SIZE;
+  const span = MOLOCH_YARD_GRID_SIZE - 1;
+
+  const isInSquare = (x: number, y: number) => x >= left && x < left + span && y >= top && y < top + span;
+
+  const toYard = (x: number, y: number): MolochYard => ({
+    baseid: generateBaseId(worldid, x, y, MOLOCH_BASEID_PREFIX),
+    x,
+    y,
+    level: MOLOCH_YARD_LEVELS[Math.floor(random() * MOLOCH_YARD_LEVELS.length)]!,
+    design: HELL_RAISERS_DESIGNS[Math.floor(random() * HELL_RAISERS_DESIGNS.length)]!,
+    run,
+  });
+
+  const x = left + Math.floor(random() * span);
+  const y = top + Math.floor(random() * span);
+
+  if (!isMolochCell(x, y)) return [];
+
+  const yards = [toYard(x, y)];
+
+  if (random() < MOLOCH_YARD_PAIR_CHANCE) {
+    const pairSpots = getHexNeighbors(x, y).filter(([nx, ny]) => isInSquare(nx, ny) && isMolochCell(nx, ny));
+    const pairSpot = pairSpots[Math.floor(random() * pairSpots.length)];
+    
+    if (pairSpot) yards.push(toYard(pairSpot[0], pairSpot[1]));
+  }
+
+  return yards;
+};
+
+/**
+ * Works out whether Moloch has raised a yard on a cell in this run (see getMolochYardsInSquare).
  *
  * @param {string} worldid - The Map Room 3 world
  * @param {number} x - The cell's x
@@ -81,21 +147,37 @@ export const isMolochBaseId = (worldid: string | null | undefined, baseid: strin
  * @returns {MolochYard | null} The yard, or null when the cell has none
  */
 export const getMolochYard = (worldid: string, x: number, y: number, run: ScheduledEvent): MolochYard | null => {
-  const generated = getGeneratedCells().get(cellKey(x, y));
+  const gridX = Math.floor(x / MOLOCH_YARD_GRID_SIZE);
+  const gridY = Math.floor(y / MOLOCH_YARD_GRID_SIZE);
 
-  if (generated?.type !== EnumYardType.OUTPOST) return null;
+  return getMolochYardsInSquare(worldid, run, gridX, gridY).find((yard) => yard.x === x && yard.y === y) ?? null;
+};
 
-  const random = alea(`${worldid}|${run.start}|${x}|${y}`);
+/**
+ * Gets the Moloch yards in an area of the map, one seeded draw per grid square rather than per cell.
+ *
+ * @param {string} worldid - The Map Room 3 world
+ * @param {ScheduledEvent} run - The Hell-Raisers run
+ * @param {Bounds} area - The area's bounds
+ * @returns {Map<number, MolochYard>} The yards, by cell key
+ */
+export const getMolochYardsInArea = (worldid: string, run: ScheduledEvent, area: Bounds) => {
+  const yards: MolochYard[] = [];
 
-  if (random() >= MOLOCH_YARD_SHARE) return null;
+  const firstX = Math.floor(area.minX / MOLOCH_YARD_GRID_SIZE);
+  const lastX = Math.floor(area.maxX / MOLOCH_YARD_GRID_SIZE);
+  const firstY = Math.floor(area.minY / MOLOCH_YARD_GRID_SIZE);
+  const lastY = Math.floor(area.maxY / MOLOCH_YARD_GRID_SIZE);
 
-  const design = HELL_RAISERS_DESIGNS[Math.floor(random() * HELL_RAISERS_DESIGNS.length)]!;
-  const roundedLevel = Math.round((generated.level ?? MOLOCH_YARD_MIN_LEVEL) / MOLOCH_YARD_LEVEL_STEP) * MOLOCH_YARD_LEVEL_STEP;
-  const level = Math.min(MOLOCH_YARD_MAX_LEVEL, Math.max(MOLOCH_YARD_MIN_LEVEL, roundedLevel));
+  for (let gridY = firstY; gridY <= lastY; gridY++) {
+    for (let gridX = firstX; gridX <= lastX; gridX++) {
+      const squareYards = getMolochYardsInSquare(worldid, run, gridX, gridY);
+      
+      yards.push(...squareYards);
+    }
+  }
 
-  const baseid = generateBaseId(worldid, x, y, MOLOCH_BASEID_PREFIX);
-
-  return { baseid, x, y, level, design, run };
+  return new Map(yards.map((yard) => [cellKey(yard.x, yard.y), yard]));
 };
 
 /**
