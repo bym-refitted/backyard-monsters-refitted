@@ -7,10 +7,26 @@ package com.monsters.event_store {
     import flash.display.DisplayObject;
     import flash.display.Sprite;
     import flash.events.MouseEvent;
+    import flash.text.TextField;
+    import flash.text.TextFieldAutoSize;
 
     public class EventStorePopup extends EventStorePopupMC {
 
         private static var s_Instance:EventStorePopup = null;
+
+        private static const DETAILS_IMAGE_URL:String = "events/hellraisers/hellraisers_event_store_details.jpg";
+
+        private static const DETAILS_IMAGE_X:int = 107;
+
+        private static const DETAILS_IMAGE_Y:int = 14;
+
+        private static const DETAILS_TEXT_X:int = 128;
+
+        private static const DETAILS_TEXT_Y:int = 292;
+
+        private static const DETAILS_TEXT_WIDTH:int = 450;
+
+        private static const FRAME_INNER_TOP:int = -254;
 
         private var m_TabButtons:Vector.<ButtonBrown>;
 
@@ -35,6 +51,7 @@ package com.monsters.event_store {
             _loc2_.addEventListener(MouseEvent.CLICK, this.OnTabButtonClicked);
             this.m_TabButtons.push(_loc2_);
             var _loc3_:DisplayObject = new Sprite();
+            this.buildDetailsDisplay(_loc3_ as Sprite);
             this.m_TabDisplays.push(_loc3_);
             displayContainer.addChild(_loc3_);
             var _loc4_:ButtonBrown;
@@ -44,6 +61,32 @@ package com.monsters.event_store {
             this.m_EventStoreDisplayGrid = new EventStoreDisplayGrid(displayContainer);
             this.m_TabDisplays.push(this.m_EventStoreDisplayGrid);
             displayContainer.addChild(this.m_EventStoreDisplayGrid);
+        }
+
+        /**
+         * Fills the Details tab, which this build left empty: the event's picture, with the store's introduction
+         * (`event_store`) under it, laid out as in the original.
+         */
+        private function buildDetailsDisplay(details:Sprite):void {
+            var picture:Bitmap = new Bitmap();
+            picture.x = DETAILS_IMAGE_X;
+            picture.y = DETAILS_IMAGE_Y;
+            details.addChild(picture);
+
+            ImageCache.GetImageWithCallBack(DETAILS_IMAGE_URL, function(url:String, image:BitmapData):void {
+                    picture.bitmapData = image;
+                });
+
+            var introduction:TextField = new TextField();
+            introduction.x = DETAILS_TEXT_X;
+            introduction.y = DETAILS_TEXT_Y;
+            introduction.width = DETAILS_TEXT_WIDTH;
+            introduction.multiline = true;
+            introduction.wordWrap = true;
+            introduction.selectable = false;
+            introduction.autoSize = TextFieldAutoSize.LEFT;
+            introduction.text = KEYS.Get("event_store");
+            details.addChild(introduction);
         }
 
         public static function get instance():EventStorePopup {
@@ -73,6 +116,8 @@ package com.monsters.event_store {
         private function OnTitleImageLoaded(param1:String, param2:BitmapData):void {
             this.m_TitleImage.bitmapData = param2;
             this.m_TitleImage.x = -(this.m_TitleImage.width * 0.5);
+            var titleCentre:Number = (FRAME_INNER_TOP + tabButton1.y) / 2;
+            this.m_TitleImage.y = Math.round(titleCentre - this.m_TitleImage.height / 2 - titleImageHolder.y);
         }
 
         public function Hide():void {
