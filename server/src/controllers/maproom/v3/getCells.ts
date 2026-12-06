@@ -23,6 +23,8 @@ import { getAllianceRoster } from "../../../services/alliance/allianceData.js";
 import { findRelationships } from "../../../services/alliance/relationships.js";
 import { BaseType } from "../../../enums/Base.js";
 import { devConfig } from "../../../config/GameConfig.js";
+import { getHellRaisersRun, getMolochYard, isMolochBaseId } from "../../../services/events/hellRaisers/hellRaiserYards.js";
+import { molochYardCell } from "./cells/molochYardCell.js";
 
 /**
  * User fields fetched alongside each WorldMapCell in the DB query for cell owners.
@@ -163,27 +165,31 @@ export const getMapRoomCells: KoaController = async (ctx) => {
       { populate: ["save"], fields: CELL_SAVE_FIELDS },
     );
 
-    // Player-owned cells take priority over tribe outposts at the same coordinate.
     const dbCellsByCoord = new Map<string, (typeof dbCells)[number]>();
+    const molochRows = new Map<string, (typeof dbCells)[number]>();
 
-    for (const cell of dbCells) {
-      const key = `${cell.x},${cell.y}`;
-      if (!dbCellsByCoord.has(key) || cell.uid > 0) dbCellsByCoord.set(key, cell);
-    }
+    const respawnCutoff = new Date(Date.now() - TRIBE_REGEN_TIME);
 
     let hasExpiredCells = false;
 
-    // Lazy-delete expired destroyed outpost cells and remove them from dbCellsByCoord
-    // so Phase 5 treats those positions as empty and repopulates from generated data.
-    for (const [key, dbCell] of dbCellsByCoord) {
-      if (!dbCell.destroyed_at) continue;
-      if (Date.now() - dbCell.destroyed_at.getTime() < TRIBE_REGEN_TIME) continue;
+    // Lazy-delete destroyed outposts and Moloch yards past their respawn time,
+    // so Phase 5 repopulates those positions from generated data. 
+    for (const cell of dbCells) {
+      if (cell.destroyed_at && cell.destroyed_at <= respawnCutoff) {
+        if (cell.save) postgres.em.remove(cell.save);
 
-      if (dbCell.save) postgres.em.remove(dbCell.save);
-      
-      postgres.em.remove(dbCell);
-      dbCellsByCoord.delete(key);
-      hasExpiredCells = true;
+        postgres.em.remove(cell);
+        hasExpiredCells = true;
+        continue;
+      }
+
+      if (isMolochBaseId(worldid, cell.baseid)) {
+        molochRows.set(cell.baseid, cell);
+        continue;
+      }
+
+      const key = `${cell.x},${cell.y}`;
+      if (!dbCellsByCoord.has(key) || cell.uid > 0) dbCellsByCoord.set(key, cell);
     }
 
     if (hasExpiredCells) await postgres.em.flush();
@@ -247,6 +253,7 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     // PHASE 5: Build cell data for all coordinates
     // =========================================================================
     const cellsToReturn = new Map<string, CellData>();
+    const hellRaisersRun = getHellRaisersRun();
 
     for (const [key, { x, y }] of coords) {
       if (cellsToReturn.has(key)) continue;
@@ -281,6 +288,19 @@ export const getMapRoomCells: KoaController = async (ctx) => {
         } else {
           cell = new WorldMapCell(undefined, x, y, 0);
         }
+      }
+
+      const isTribeOutpost = !cell.uid && cell.base_type === EnumYardType.OUTPOST;
+
+      const molochYard = hellRaisersRun && isTribeOutpost ? getMolochYard(worldid, x, y, hellRaisersRun) : null;
+      const molochRow = molochYard ? molochRows.get(molochYard.baseid) : undefined;
+
+      // A destroyed Moloch yard vanishes until it respawns, as a destroyed tribe outpost does
+      if (molochRow?.destroyed_at) {
+        cell = new WorldMapCell(undefined, x, y, molochRow.terrainHeight);
+      } else if (molochYard) {
+        cellsToReturn.set(key, molochYardCell(molochYard, molochRow));
+        continue;
       }
 
       const cellData = await createCellData(cell, worldid, ctx, cellOwners);

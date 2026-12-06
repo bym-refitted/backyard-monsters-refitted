@@ -129,6 +129,13 @@ package com.monsters.ai {
                 };
         }
 
+        /**
+         * Moloch, the Inferno's tribe. Hell-Raisers yards on the Map Room 3 map are his.
+         */
+        public static function get molochTribe():Object {
+            return _infernotribes.d;
+        }
+
         public static function TribeForID(param1:int, param2:int = 0):Object {
             var _loc4_:Object = null;
             var _loc5_:Vector.<int> = null;

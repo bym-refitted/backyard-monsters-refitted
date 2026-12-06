@@ -5,6 +5,7 @@ package com.monsters.maproom3 {
     import com.monsters.maproom3.tiles.MapRoom3TileSetManager;
     import com.monsters.maproom_manager.IMapRoom;
     import com.monsters.maproom_manager.IMapRoomCell;
+    import com.monsters.replayableEvents.attacking.hellRaisers.HellRaisers;
     import flash.events.Event;
     import flash.events.IOErrorEvent;
     import flash.events.SecurityErrorEvent;
@@ -125,6 +126,9 @@ package com.monsters.maproom3 {
             }
             this.m_Open = true;
             BASE.Cleanup();
+            if (HellRaisers.isInMolochYard()) {
+                HellRaisers.leaveMolochYard();
+            }
             this.m_MapRoom3Data.ParseInitialCellData();
             BookmarksManager.instance.Setup(this.m_CurrentBookmarkData, this.m_MapRoom3Data);
             this.m_MapRoom3Data.LoadBookmarkedCells(BookmarksManager.instance.GetBookmarksOfType(BookmarksManager.TYPE_CUSTOM));

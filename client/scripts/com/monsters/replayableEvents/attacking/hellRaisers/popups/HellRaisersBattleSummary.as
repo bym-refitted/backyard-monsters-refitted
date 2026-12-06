@@ -26,7 +26,13 @@ package com.monsters.replayableEvents.attacking.hellRaisers.popups {
                 _loc3_ = k_loseImageURL;
             }
             ImageCache.GetImageWithCallBack(_loc3_, this.loadedImage);
-            this.m_graphic.tBody.htmlText = ">YOU GOT SUM POINTS, LOL :" + param2;
+            // this.m_graphic.tBody.htmlText = ">YOU GOT SUM POINTS, LOL :" + param2;
+            if (param1) {
+                this.m_graphic.tBody.htmlText = "<b>" + KEYS.Get("aibase_victory_title") + "<br>" + KEYS.Get("hellraisers_points_earned", {"v1": param2}) + "</b>";
+            }
+            else {
+                this.m_graphic.tBody.htmlText = "<b>" + KEYS.Get("hellraiser_attackended_title") + "</b><br>" + KEYS.Get("hellraiser_attackended_failed");
+            }
             this.m_graphic.bAction.Setup(KEYS.Get("btn_openmap"));
             this.m_graphic.bAction.addEventListener(MouseEvent.CLICK, this.clickedActionButton);
         }

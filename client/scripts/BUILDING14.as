@@ -2,6 +2,7 @@ package {
     import com.monsters.ai.WMBASE;
     import com.monsters.interfaces.ICoreBuilding;
     import com.monsters.maproom_manager.MapRoomManager;
+    import com.monsters.replayableEvents.attacking.hellRaisers.HellRaisers;
     import flash.events.MouseEvent;
     import flash.geom.Point;
     import flash.geom.Rectangle;
@@ -55,6 +56,7 @@ package {
             if (!MapRoomManager.instance.isInMapRoom2or3 && GLOBAL.mode == "wmattack") {
                 WMBASE._destroyed = true;
             }
+            HellRaisers.onUnderHallDestroyed();
         }
 
         override public function Description():void {

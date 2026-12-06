@@ -38,6 +38,7 @@ package {
     import com.monsters.radio.RADIO;
     import com.monsters.rendering.RasterData;
     import com.monsters.replayableEvents.ReplayableEventHandler;
+    import com.monsters.replayableEvents.attacking.hellRaisers.HellRaisers;
     import com.monsters.replayableEvents.attacking.monsterMadness.MonsterMadness;
     import com.monsters.rewarding.RewardHandler;
     import com.monsters.halloween.HalloweenEvent;
@@ -1276,8 +1277,12 @@ package {
                             POPUPS.Push(popupMC);
                         }
                     }
-                    _ownerName = GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW ? String(TRIBES.TribeForBaseID(_wmID).name) : String(serverData.name);
-                    _ownerPic = GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW ? String(TRIBES.TribeForBaseID(_wmID).profilepic) : String(serverData.pic_square);
+                    // _ownerName = GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW ? String(TRIBES.TribeForBaseID(_wmID).name) : String(serverData.name);
+                    // _ownerPic = GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW ? String(TRIBES.TribeForBaseID(_wmID).profilepic) : String(serverData.pic_square);
+                    // A Hell-Raisers Moloch yard has `wmid` 0, which TribeForBaseID takes for Brukkarg
+                    var yardTribe:Object = HellRaisers.isInMolochYard() ? TRIBES.molochTribe : TRIBES.TribeForBaseID(_wmID);
+                    _ownerName = GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW ? String(yardTribe.name) : String(serverData.name);
+                    _ownerPic = GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW ? String(HellRaisers.isInMolochYard() ? HellRaisers.MOLOCH_PORTRAIT : yardTribe.profilepic) : String(serverData.pic_square);
                     if (!GLOBAL._flags.viximo && !GLOBAL._flags.kongregate) {
                         if (serverData.promotiontimer) {
                             if (serverData.promotiontimer is int) {

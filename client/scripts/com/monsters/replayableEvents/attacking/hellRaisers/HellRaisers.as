@@ -1,8 +1,10 @@
 package com.monsters.replayableEvents.attacking.hellRaisers {
+    import com.monsters.enums.EnumYardType;
     import com.monsters.events.AttackEvent;
     import com.monsters.frontPage.messages.KeywordMessage;
     import com.monsters.frontPage.messages.Message;
     import com.monsters.managers.InstanceManager;
+    import com.monsters.maproom3.MapRoom3Cell;
     import com.monsters.maproom_manager.MapRoomManager;
     import com.monsters.replayableEvents.IReplayableEventUI;
     import com.monsters.replayableEvents.Maproom3EventHUD;
@@ -10,12 +12,19 @@ package com.monsters.replayableEvents.attacking.hellRaisers {
     import com.monsters.replayableEvents.attacking.hellRaisers.messages.HellRaisersPromoMessage;
     import com.monsters.replayableEvents.attacking.hellRaisers.messages.HellRaisersStartMessage;
     import com.monsters.replayableEvents.attacking.hellRaisers.popups.HellRaisersBattleSummary;
+    import flash.utils.setTimeout;
 
     public class HellRaisers extends ReplayableEvent {
 
         public static const k_eventPage:String = "http://www.kixeye.com/hell-raisers";
 
         private static const k_hellRaisersTribeID:uint = uint("derp");
+
+        /** Moloch's portrait for his yards, the same image the Map Room 3 hover shows for them. */
+        public static const MOLOCH_PORTRAIT:String = "worldmap/rollover/tribe_moloch.png";
+
+        /** XP for destroying a Moloch yard, by its level (15 to 55). 15-25 are extrapolated; see docs/hell-raisers-plan.md. */
+        private static const k_xpByYardLevel:Object = {15: 19, 20: 28, 25: 42, 30: 66, 35: 78, 40: 138, 45: 220, 50: 330, 55: 395};
 
         public function HellRaisers() {
             _name = "Hell Raisers";
@@ -46,11 +55,61 @@ package com.monsters.replayableEvents.attacking.hellRaisers {
 
         protected function onAttackEnd(param1:AttackEvent):void {
             var _loc2_:uint = 0;
-            if (param1.attackType == k_hellRaisersTribeID) {
-                _loc2_ = this.getBasesWorthInXP();
+            // if (param1.attackType == k_hellRaisersTribeID) {
+            if (isMolochYardAttack()) {
+                // _loc2_ = this.getBasesWorthInXP();
+                _loc2_ = param1.wasBaseDestroyed ? getYardXP() : 0;
                 POPUPS.Push(new HellRaisersBattleSummary(param1.wasBaseDestroyed, _loc2_).graphic);
                 score += _loc2_;
             }
+        }
+
+        /**
+         * Whether the yard loaded is a Moloch yard, scouted or attacked. They are the only Inferno yards loaded from
+         * Map Room 3; a tribe id can't tell them apart, as player yards have the same `wmid` 0.
+         */
+        public static function isInMolochYard():Boolean {
+            return MapRoomManager.instance.isInMapRoom3 && BASE.isInfernoMainYardOrOutpost;
+        }
+
+        /**
+         * Puts back the normal Map Room 3 state when the map opens from a Moloch yard, which loads as an Inferno yard:
+         * the yard type (the map's HUD and panels take the Inferno look from it), the overworld buildings and the
+         * normal music, which the attack's end switches to Inferno music.
+         */
+        public static function leaveMolochYard():void {
+            BASE.yardType = EnumYardType.PLAYER;
+            GLOBAL.SetBuildingProps();
+            SOUNDS.PlayMusic("musicbuild");
+        }
+
+        /**
+         * Whether the attack under way is on a Moloch yard.
+         */
+        public static function isMolochYardAttack():Boolean {
+            var isAttacking:Boolean = GLOBAL.mode == GLOBAL.e_BASE_MODE.ATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK;
+
+            return isInMolochYard() && isAttacking;
+        }
+
+        /**
+         * Ends the attack as soon as a Moloch yard's Under Hall falls, which shows the battle summary. Deferred to the
+         * next frame so the attack doesn't end in the middle of the damage that destroyed it.
+         */
+        public static function onUnderHallDestroyed():void {
+            if (isMolochYardAttack()) {
+                setTimeout(ATTACK.End, 0);
+            }
+        }
+
+        /**
+         * The XP for the Moloch yard being attacked, by the level of its Map Room 3 cell.
+         */
+        private function getYardXP():uint {
+            var yardCell:MapRoom3Cell = GLOBAL._currentCell as MapRoom3Cell;
+            var yardLevel:int = yardCell ? yardCell.baseLevel : 0;
+
+            return uint(k_xpByYardLevel[yardLevel]);
         }
 
         private function getBasesWorthInXP():Number {

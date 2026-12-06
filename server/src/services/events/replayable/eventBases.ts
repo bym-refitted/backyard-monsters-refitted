@@ -186,7 +186,7 @@ export const loadEventBase = async (user: User, baseid: string): Promise<Save> =
  * @param {BuildingHealthData} buildinghealthdata - The health of each damaged building, 0 when destroyed
  * @returns {number} 1 when destroyed, otherwise 0
  */
-const getBaseDestroyed = (buildingdata: SaveData["buildingdata"], buildinghealthdata: BuildingHealthData) => {
+export const getBaseDestroyed = (buildingdata: SaveData["buildingdata"], buildinghealthdata: BuildingHealthData) => {
   if (!buildingdata) return 0;
 
   const townHall = extractTownHall(buildingdata);

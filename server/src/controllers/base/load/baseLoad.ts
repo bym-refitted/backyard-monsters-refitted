@@ -45,6 +45,7 @@ import { runningPowerups } from "../../../services/alliance/powerups.js";
 import { cellRelationship, findRelationships } from "../../../services/alliance/relationships.js";
 import { INFERNO_CHAT_CHANNEL } from "../../../config/ChatConfig.js";
 import { isEventBase, loadEventBase } from "../../../services/events/replayable/eventBases.js";
+import { isMolochBaseId, loadMolochYard } from "../../../services/events/hellRaisers/hellRaiserYards.js";
 import { getHalloweenData } from "../../../services/events/halloween/halloween.js";
 
 type Stronghold = { level: number; cell?: { x: number; y: number } | null };
@@ -78,6 +79,11 @@ export const baseLoad: KoaController = async (ctx) => {
 
     case BaseMode.VIEW:
     case BaseMode.IVIEW:
+      if (isMolochBaseId(user.save?.worldid, baseid)) {
+        baseSave = await loadMolochYard(user, baseid);
+        break;
+      }
+
       baseSave = await baseModeView(baseid, mapversion, user.save!.worldid, user);
       break;
 
@@ -96,6 +102,11 @@ export const baseLoad: KoaController = async (ctx) => {
 
       if (isEventBase(baseid)) {
         baseSave = await loadEventBase(user, baseid);
+        break;
+      }
+
+      if (isMolochBaseId(user.save?.worldid, baseid)) {
+        baseSave = await loadMolochYard(user, baseid, { attack: true });
         break;
       }
 
@@ -129,6 +140,11 @@ export const baseLoad: KoaController = async (ctx) => {
       break;
 
     case BaseMode.WMVIEW:
+      if (isMolochBaseId(user.save?.worldid, baseid)) {
+        baseSave = await loadMolochYard(user, baseid);
+        break;
+      }
+
       baseSave = await baseModeView(baseid, mapversion, user.save!.worldid, user);
       break;
 
@@ -139,6 +155,11 @@ export const baseLoad: KoaController = async (ctx) => {
 
       if (isEventBase(baseid)) {
         baseSave = await loadEventBase(user, baseid);
+        break;
+      }
+
+      if (isMolochBaseId(user.save?.worldid, baseid)) {
+        baseSave = await loadMolochYard(user, baseid, { attack: true });
         break;
       }
 
