@@ -2,6 +2,7 @@ import alea from "alea";
 import type z from "zod";
 
 import { attackLootHandler } from "../../../controllers/base/save/handlers/attackLootHandler.js";
+import { monsterUpdateHandler } from "../../../controllers/base/save/handlers/monsterUpdateHandler.js";
 import { Event, type EventBaseState } from "../../../database/models/event.model.js";
 import { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
@@ -225,14 +226,14 @@ const getOrCreateMolochYardRow = async (yard: MolochYard, worldid: string) => {
 };
 
 /**
- * Handles a save posted during an attack on a Moloch yard. The client sends these to the Inferno save route, as
- * it does for any Inferno yard. Stores the attacker's remaining monsters, champion and loot on their main save,
- * and the yard's damage on its shared save, as tribe outposts do. When its Under Hall falls the yard is destroyed:
- * it vanishes from the map for everyone until it respawns (see getCells), and the destroy is recorded in the
- * attacker's row for the run.
+ * Handles a save posted during an attack on a Moloch yard. The client sends these to the Inferno save route, as it
+ * does for event bases. Stores the attacker's monsters (`monsterupdate`, with each one's health, so hurt monsters need
+ * healing and dead ones stay lost), champion and loot on their main save, and the yard's damage on its shared save,
+ * as tribe outposts do. When its Under Hall falls the yard is destroyed: it vanishes from the map for everyone until
+ * it respawns (see getCells), and the destroy is recorded in the attacker's row for the run.
  *
- * Unlike saveEventBaseAttack, it leaves the attacker's siege weapons alone: the client never offers them against an
- * Inferno yard (UI_TOP hides the siege button when BASE.isInfernoMainYardOrOutpost), so none can be spent here.
+ * Unlike saveEventBaseAttack, it leaves the attacker's siege weapons alone: the client hides them against Moloch
+ * yards (UI_TOP, HellRaisers.isInMolochYard), so none can be spent here.
  *
  * @param {User} user - The attacking player, with their save loaded
  * @param {BaseSaveData} saveData - The parsed save
@@ -244,6 +245,7 @@ export const saveMolochYardAttack = async (user: User, saveData: BaseSaveData): 
 
   if (!yard || !userSave.worldid) throw new Error(`No Moloch yard for baseid: ${saveData.baseid}`);
 
+  if (saveData.monsterupdate) await monsterUpdateHandler(saveData.monsterupdate, userSave);
   if (saveData.attackcreatures) userSave.monsters = saveData.attackcreatures;
   if (saveData.attackerchampion) userSave.champion = saveData.attackerchampion;
   if (saveData.attackloot) attackLootHandler(saveData.attackloot, userSave);
