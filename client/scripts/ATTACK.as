@@ -19,6 +19,7 @@ package {
     import com.monsters.monsters.champions.Krallen;
     import com.monsters.player.MonsterData;
     import com.monsters.player.Player;
+    import com.monsters.replayableEvents.attacking.hellRaisers.HellRaisers;
     import com.monsters.siege.SiegeWeapons;
     import flash.events.*;
     import flash.geom.*;
@@ -936,7 +937,8 @@ package {
                 }
             }
             _loc2_ = 100 - 100 / _loc5_ * _loc4_;
-            var isEventBaseAttack:Boolean = BASE.isEventBaseId(BASE._baseID) && GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK;
+            // Hell-Raisers Moloch yards end like event bases: won by their Under Hall, with their own battle summary
+            var isEventBaseAttack:Boolean = BASE.isEventBaseId(BASE._baseID) && GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || HellRaisers.isMolochYardAttack();
             // if (MapRoomManager.instance.isInMapRoom3 && !_loc3_ && !BASE.isInfernoMainYardOrOutpost) {
             if (MapRoomManager.instance.isInMapRoom3 && !_loc3_ && !BASE.isInfernoMainYardOrOutpost && !isEventBaseAttack) {
                 EndBForMapRoom3();
@@ -982,7 +984,8 @@ package {
                     ACHIEVEMENTS.Check(ACHIEVEMENTS.DESCENT_LEVEL, MAPROOM_DESCENT.DescentLevel);
                 }
             }
-            if (BASE.isInfernoMainYardOrOutpost) {
+            // if (BASE.isInfernoMainYardOrOutpost) {
+            if (BASE.isInfernoMainYardOrOutpost || HellRaisers.isInMolochYard()) {
                 SOUNDS.PlayMusic("musicibuild");
             }
             else {

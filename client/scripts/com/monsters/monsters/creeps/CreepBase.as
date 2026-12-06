@@ -436,7 +436,8 @@ package com.monsters.monsters.creeps {
                 }
             }
             if (_homeBunker) {
-                if (BASE.isInfernoMainYardOrOutpost) {
+                // if (BASE.isInfernoMainYardOrOutpost) {
+                if (BASE.isInfernoBuiltYard) {
                     _targetCenter = GRID.FromISO(_homeBunker._mc.x, _homeBunker._mc.y);
                     _targetPosition = GRID.FromISO(_homeBunker._mc.x, _homeBunker._mc.y);
                     _loc9_ = 100;
@@ -469,7 +470,8 @@ package com.monsters.monsters.creeps {
                     _targetPosition = new Point(_homeBunker._mc.x, _homeBunker._mc.y);
                 }
                 _jumpingUp = false;
-                if (BASE.isInfernoMainYardOrOutpost) {
+                // if (BASE.isInfernoMainYardOrOutpost) {
+                if (BASE.isInfernoBuiltYard) {
                     _loc1_ = GRID.ToISO(_targetCenter.x + _loc9_, _targetCenter.y + _loc10_, 0);
                 }
                 else {
@@ -1002,7 +1004,8 @@ package com.monsters.monsters.creeps {
                 }
                 if (_homeBunker) {
                     if (Boolean(_homeBunker._monsters) && !this._defenderRemoved) {
-                        if (BASE.isInfernoMainYardOrOutpost) {
+                        // if (BASE.isInfernoMainYardOrOutpost) {
+                        if (BASE.isInfernoBuiltYard) {
                             _homeBunker.RemoveCreature(_creatureID);
                             if (MapRoomManager.instance.isInMapRoom3) {
                                 GLOBAL.player.monsterListByID(_creatureID).unlinkCreepFromData(this);
@@ -1439,7 +1442,8 @@ package com.monsters.monsters.creeps {
                         _homeBunker._monstersDispatchedTotal = 0;
                     }
                 }
-                if (!this.m_bInfernoCreep || !BASE.isInfernoMainYardOrOutpost) {
+                // if (!this.m_bInfernoCreep || !BASE.isInfernoMainYardOrOutpost) {
+                if (!this.m_bInfernoCreep || !BASE.isInfernoBuiltYard) {
                     return true;
                 }
             }
@@ -1865,7 +1869,8 @@ package com.monsters.monsters.creeps {
         }
 
         private function applyInfernoVenom():void {
-            if (!this.m_bInfernoCreep && BASE.isInfernoMainYardOrOutpost && (GLOBAL.mode == GLOBAL.e_BASE_MODE.ATTACK || GLOBAL.mode == "wmattack")) {
+            // if (!this.m_bInfernoCreep && BASE.isInfernoMainYardOrOutpost && (GLOBAL.mode == GLOBAL.e_BASE_MODE.ATTACK || GLOBAL.mode == "wmattack")) {
+            if (!this.m_bInfernoCreep && BASE.isInfernoBuiltYard && (GLOBAL.mode == GLOBAL.e_BASE_MODE.ATTACK || GLOBAL.mode == "wmattack")) {
                 _damagePerSecond.Add(10);
             }
         }

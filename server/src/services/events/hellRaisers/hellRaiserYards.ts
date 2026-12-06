@@ -151,15 +151,18 @@ const getMolochLayout = (yard: MolochYard) => {
  * @param {Save | null | undefined} state - The yard's shared save, when it has been attacked
  * @returns {Save} The Save
  */
-const toYardSave = (yard: MolochYard, state: Save | null | undefined): Save =>
-  Object.assign(new Save(), {
-    ...getMolochLayout(yard),
+const toYardSave = (yard: MolochYard, state: Save | null | undefined): Save => {
+  const layout = getMolochLayout(yard);
+
+  return Object.assign(new Save(), {
+    ...layout,
     baseid: yard.baseid,
     buildinghealthdata: state?.buildinghealthdata ?? {},
-    monsters: state?.monsters ?? {},
+    monsters: state?.monsters ?? layout.monsters ?? {},
     damage: state?.damage ?? 0,
     destroyed: state?.destroyed ?? 0,
   });
+};
 
 /**
  * Generates the Save for a Moloch yard the player scouts, attacks or polls, with the damage every player has done

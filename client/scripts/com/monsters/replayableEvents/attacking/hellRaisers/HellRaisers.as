@@ -64,21 +64,41 @@ package com.monsters.replayableEvents.attacking.hellRaisers {
             }
         }
 
+        /** Whether the yard loaded is a Moloch yard, scouted or attacked; set by prepareYardLoad. */
+        private static var s_isInMolochYard:Boolean = false;
+
         /**
-         * Whether the yard loaded is a Moloch yard, scouted or attacked. They are the only Inferno yards loaded from
-         * Map Room 3; a tribe id can't tell them apart, as player yards have the same `wmid` 0.
+         * Called for every yard load. Map Room 3 sends Moloch yards as Inferno yard cells, which is how the map draws
+         * them, but they load as an ordinary tribe yard: the player attacks from the overworld, with their housed
+         * monsters, flinger and catapult, in the overworld HUD. Only the yard's own side is Moloch's: its Inferno
+         * buildings, the Sulphur venom on overworld monsters and the Inferno music.
+         *
+         * @param baseMode The mode the yard loads in
+         * @param baseType The yard type the load was asked for
+         * @return The yard type to load it as
          */
-        public static function isInMolochYard():Boolean {
-            return MapRoomManager.instance.isInMapRoom3 && BASE.isInfernoMainYardOrOutpost;
+        public static function prepareYardLoad(baseMode:String, baseType:int):int {
+            var isScoutOrAttack:Boolean = baseMode == GLOBAL.e_BASE_MODE.VIEW || baseMode == GLOBAL.e_BASE_MODE.WMVIEW || baseMode == GLOBAL.e_BASE_MODE.ATTACK || baseMode == GLOBAL.e_BASE_MODE.WMATTACK;
+
+            s_isInMolochYard = MapRoomManager.instance.isInMapRoom3 && isScoutOrAttack && baseType == EnumYardType.INFERNO_YARD;
+
+            return s_isInMolochYard ? EnumYardType.EMPTY : baseType;
         }
 
         /**
-         * Puts back the normal Map Room 3 state when the map opens from a Moloch yard, which loads as an Inferno yard:
-         * the yard type (the map's HUD and panels take the Inferno look from it), the overworld buildings and the
-         * normal music, which the attack's end switches to Inferno music.
+         * Whether the yard loaded is a Moloch yard, scouted or attacked. A tribe id can't tell them apart, as player
+         * yards have the same `wmid` 0.
+         */
+        public static function isInMolochYard():Boolean {
+            return s_isInMolochYard;
+        }
+
+        /**
+         * Puts back the normal Map Room 3 state when the map opens from a Moloch yard: the overworld buildings and
+         * the normal music, in place of the Inferno ones the yard used.
          */
         public static function leaveMolochYard():void {
-            BASE.yardType = EnumYardType.PLAYER;
+            s_isInMolochYard = false;
             GLOBAL.SetBuildingProps();
             SOUNDS.PlayMusic("musicbuild");
         }

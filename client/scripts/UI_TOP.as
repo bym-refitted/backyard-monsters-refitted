@@ -12,6 +12,7 @@ package {
     import com.monsters.maproom_inferno.views.DescentDebuffPopup;
     import com.monsters.maproom_manager.MapRoomManager;
     import com.monsters.monsters.champions.ChampionBase;
+    import com.monsters.replayableEvents.attacking.hellRaisers.HellRaisers;
     import com.monsters.siege.SiegeWeapons;
     import com.monsters.subscriptions.SubscriptionHandler;
     import flash.display.DisplayObject;
@@ -286,7 +287,9 @@ package {
                 this.m_scrollBar.y = 22;
                 this._creatureButtonsMC.addChild(this.m_scrollBar);
             }
-            if (SiegeWeapons.availableWeapon != null && !BASE.isInfernoMainYardOrOutpost) {
+            // if (SiegeWeapons.availableWeapon != null && !BASE.isInfernoMainYardOrOutpost) {
+            // No siege weapons against Hell-Raisers Moloch yards; monsters and the catapult only
+            if (SiegeWeapons.availableWeapon != null && !BASE.isInfernoMainYardOrOutpost && !HellRaisers.isInMolochYard()) {
                 this._siegeweapon = new SIEGEWEAPONPOPUP();
                 mc.addChild(this._siegeweapon);
                 this._siegeweapon.x = 442;

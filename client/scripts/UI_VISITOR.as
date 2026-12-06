@@ -7,7 +7,6 @@ package {
     import com.monsters.maproom_advanced.MapRoom;
     import com.monsters.maproom_advanced.MapRoomCell;
     import com.monsters.maproom_manager.MapRoomManager;
-    import com.monsters.replayableEvents.attacking.hellRaisers.HellRaisers;
     import flash.display.MovieClip;
     import flash.events.Event;
     import flash.events.MouseEvent;
@@ -39,8 +38,7 @@ package {
                 mc.bReturn.SetupKey("btn_endattack");
                 mc.bAttack.visible = false;
             }
-            // else if (MapRoomManager.instance.isInMapRoom2or3 && GLOBAL._currentCell && !BASE.isInfernoMainYardOrOutpost) {
-            else if (MapRoomManager.instance.isInMapRoom2or3 && GLOBAL._currentCell && (!BASE.isInfernoMainYardOrOutpost || HellRaisers.isInMolochYard())) {
+            else if (MapRoomManager.instance.isInMapRoom2or3 && GLOBAL._currentCell && !BASE.isInfernoMainYardOrOutpost) {
                 mc.bReturn.SetupKey("btn_openmap");
                 if ((GLOBAL.mode != GLOBAL.e_BASE_MODE.HELP || MapRoomManager.instance.isInMapRoom3) && !MapRoomManager.instance.viewOnly && GLOBAL._currentCell && MapRoomManager.instance.flingerInRange) {
                     if (GLOBAL._currentCell.isDestroyed && GLOBAL._currentCell.baseType != 2) {
