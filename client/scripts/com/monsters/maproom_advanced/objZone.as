@@ -1,7 +1,8 @@
 package com.monsters.maproom_advanced {
     public class objZone {
 
-        public var updated:int;
+        public var refreshAfter:int;
+        public var loadedAt:int;
 
         public var data:Object;
 
