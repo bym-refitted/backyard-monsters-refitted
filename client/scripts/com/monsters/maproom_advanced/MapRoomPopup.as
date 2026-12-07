@@ -16,6 +16,7 @@ package com.monsters.maproom_advanced {
     import flash.geom.Point;
     import flash.geom.Rectangle;
     import flash.net.URLRequest;
+    import flash.utils.getTimer;
 
     internal class MapRoomPopup extends MapRoomPopup_CLIP {
 
@@ -32,6 +33,17 @@ package com.monsters.maproom_advanced {
         private var _cellContainer:MovieClip;
 
         private var _cells:Array;
+        private var _openingTiles:Boolean = true;
+        private var _appliedFirstArea:Boolean;
+        private var _preparing:Boolean;
+        private var _pendingPositions:Array;
+        private var _positionIndex:int;
+        private var _preparedContents:Array;
+        private var _preparedViewport:Rectangle;
+        private var _inputStage:Stage;
+        private var _refreshSince:int = -1;
+        private var _preparedWidth:int;
+        private var _preparedHeight:int;
 
         private var _mouseClickPoint:Point;
 
@@ -90,9 +102,6 @@ package com.monsters.maproom_advanced {
         private var _onHomeClick:Function;
 
         private var _onViewOnlyBookmarkClick:Function;
-        private var _inputStage:Stage;
-        private var _openingTiles:Boolean = true;
-        private var _appliedFirstArea:Boolean;
 
         private static const CLASSIC_STAGE_WIDTH:int = 1024;
 
@@ -174,11 +183,17 @@ package com.monsters.maproom_advanced {
             this.mcOutposts.y = this.mcFrame2.y + 162;
         }
 
-        public function MapRoomPopup(center:Point = null) {
+        public function MapRoomPopup(center:Point = null, preparing:Boolean = false) {
             super();
+            this._preparing = preparing;
+            if (preparing) {
+                this._preparedContents = [];
+            }
             POPUPSETTINGS.FitBackdrop(this);
             this._fullScreen = GLOBAL.isFullScreen;
-            this.ApplyWindowBounds(GetWindowBounds(GLOBAL._ROOT.stage.stageWidth, GLOBAL.GetGameHeight(), this._fullScreen, GLOBAL._SCREENCENTER));
+            this._preparedWidth = GLOBAL._ROOT.stage.stageWidth;
+            this._preparedHeight = GLOBAL.GetGameHeight();
+            this.ApplyWindowBounds(GetWindowBounds(this._preparedWidth, this._preparedHeight, this._fullScreen, GLOBAL._SCREENCENTER));
             mcFrame.Setup(true, true, true, 0, 0);
             mcFrame2.Setup(false);
             mcInfo.visible = false;
@@ -248,8 +263,121 @@ package com.monsters.maproom_advanced {
             this.ResetGridOrigin(center || MapRoom._homePoint);
             this.LayoutCells(true);
             this._cellContainer.addEventListener(MouseEvent.MOUSE_DOWN, this.ContainerClick);
-            this.ListenForDragRelease();
+            if (!preparing) {
+                this.ListenForDragRelease();
+            }
             this.mcMask.mcBG.addChild(this._cellContainer);
+            if (preparing) {
+                this._preparedViewport = this.GetCellViewport();
+            }
+        }
+
+        internal function MatchesPreparation(x:int, y:int):Boolean {
+            return this._gridOrigin.x == x && this._gridOrigin.y == y &&
+                this._preparedWidth == GLOBAL._ROOT.stage.stageWidth &&
+                this._preparedHeight == GLOBAL.GetGameHeight() && this._fullScreen == GLOBAL.isFullScreen;
+        }
+
+        internal function get prepared():Boolean {
+            return this._preparing && !this._pendingPositions;
+        }
+
+        internal function get needsPreparation():Boolean {
+            return this._pendingPositions != null || this._refreshSince >= 0;
+        }
+
+        internal function PrepareTiles(deadline:int):void {
+            if (!this._pendingPositions) {
+                this.RefreshPreparedTiles(deadline);
+                return;
+            }
+            while (this._positionIndex < this._pendingPositions.length && getTimer() < deadline) {
+                var position:Object = this._pendingPositions[this._positionIndex];
+                var data:Object = MapRoom.ReadCell(position.worldX, position.worldY);
+                if (!data) {
+                    return;
+                }
+                var cell:MapRoomCell = this.PlaceCell(position);
+                cell.Setup(data, true);
+                this._cellContainer.addChild(cell);
+                cell.alpha = 1;
+                cell.cacheAsBitmap = true;
+                cell.CullToBounds(this._preparedViewport);
+                this._preparedContents.push(data);
+                ++this._positionIndex;
+            }
+            if (this._positionIndex == this._pendingPositions.length) {
+                this.FinishGrid();
+                this.Update();
+            }
+        }
+
+        internal function RefreshPreparation(since:int):void {
+            this._refreshSince = since;
+            this._positionIndex = 0;
+            for each (var cell:MapRoomCell in this._cells) {
+                MapRoom.PrefetchCellArea(cell.X, cell.Y, true);
+            }
+        }
+
+        private function RefreshPreparedTiles(deadline:int):void {
+            while (this._positionIndex < this._cells.length && getTimer() < deadline) {
+                var cell:MapRoomCell = this._cells[this._positionIndex];
+                var data:Object = MapRoom.ReadCell(cell.X, cell.Y, this._refreshSince);
+                if (!data) {
+                    return;
+                }
+                // Allied cells also depend on the separately refreshed alliance data.
+                if (data.aid || data.mine || JSON.stringify(data) != JSON.stringify(this._preparedContents[this._positionIndex])) {
+                    cell.Setup(data, true);
+                }
+                this._preparedContents[this._positionIndex++] = data;
+            }
+            if (this._positionIndex == this._cells.length) {
+                this._refreshSince = -1;
+                this.Update();
+            }
+        }
+
+        internal function ActivatePrepared(expired:Boolean):void {
+            if (this._pendingPositions) {
+                while (this._positionIndex < this._pendingPositions.length) {
+                    this.PlaceCell(this._pendingPositions[this._positionIndex++]);
+                }
+                this.FinishGrid();
+            }
+            this._preparing = false;
+            this._refreshSince = -1;
+            this._preparedContents = null;
+            this._preparedViewport = null;
+            this.ListenForDragRelease();
+            if (expired) {
+                this._openingTiles = true;
+                for each (var cell:MapRoomCell in this._cells) {
+                    cell._updated = false;
+                    cell._dataAge = 0;
+                    cell.alpha = 0;
+                    cell.cacheAsBitmap = false;
+                    MapRoom.PrefetchCellArea(cell.X, cell.Y);
+                }
+                this._fallbackHomeCell._updated = false;
+                this._fallbackHomeCell._dataAge = 0;
+            }
+            else {
+                var now:int = GLOBAL.Timestamp();
+                for each (cell in this._cells) {
+                    cell.ActivatePrepared(now);
+                }
+                this._fallbackHomeCell.ActivatePrepared(now);
+            }
+            var home:MapRoomCell = this.GetCell(GLOBAL._mapHome.x, GLOBAL._mapHome.y);
+            if (home && home._updated) {
+                MapRoom._homeCell = home;
+            }
+            else if (this._fallbackHomeCell._updated) {
+                MapRoom._homeCell = this._fallbackHomeCell;
+            }
+            this.UpdateResourceDisplay();
         }
 
         private function ListenForDragRelease():void {
@@ -573,6 +701,9 @@ package com.monsters.maproom_advanced {
                 this._cells = [];
             }
             this._cellLookup = null;
+            this._pendingPositions = null;
+            this._preparedContents = null;
+            this._preparedViewport = null;
             this._sortArray = [];
             if (this._fallbackHomeCell) {
                 this._fallbackHomeCell.Cleanup();
@@ -686,7 +817,7 @@ package com.monsters.maproom_advanced {
          */
         private function RebuildCellPool(columnStep:Number):void {
             var previous:Object = this._cellLookup;
-            var prefetch:Boolean = !this._cells && MapRoom._open;
+            var prefetch:Boolean = !this._cells && (MapRoom._open || this._preparing);
             var positions:Array = [];
             var originX:int = int(this._gridOrigin.x);
             var originY:int = int(this._gridOrigin.y);
@@ -716,6 +847,11 @@ package com.monsters.maproom_advanced {
 
             this._cellLookup = {};
             this._cells = [];
+            if (this._preparing) {
+                this._pendingPositions = positions;
+                this._positionIndex = 0;
+                return;
+            }
             var cell:MapRoomCell;
             for each (var position:Object in positions) {
                 var key:int = CellKey(position.worldX, position.worldY);
@@ -744,6 +880,7 @@ package com.monsters.maproom_advanced {
         }
 
         private function FinishGrid():void {
+            this._pendingPositions = null;
             this._sortArray = this._cells.concat();
             this.SortCellsByDepth();
         }
@@ -912,7 +1049,7 @@ package com.monsters.maproom_advanced {
             if ((!this._fallbackHomeCell._updated || param1) && this._fallbackHomeCell._dataAge <= 0) {
                 cellData = MapRoom.GetCell(this._fallbackHomeCell.X, this._fallbackHomeCell.Y);
                 if (cellData) {
-                    this._fallbackHomeCell.Setup(cellData);
+                    this._fallbackHomeCell.Setup(cellData, this._preparing);
                     this._fallbackHomeCell.StopTimelines();
                 }
             }
@@ -1019,7 +1156,7 @@ package com.monsters.maproom_advanced {
             }
 
             for each (cell in this._cells) {
-                if (checkRange && this._openingTiles) {
+                if (checkRange && (this._openingTiles || this._preparing)) {
                     cell.UpdateGlowFrame();
                 }
                 if (cell.mc.mcGlow.alpha != cell._rangeAlpha) {

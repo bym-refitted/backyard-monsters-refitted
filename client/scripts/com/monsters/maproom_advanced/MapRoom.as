@@ -673,6 +673,10 @@ package com.monsters.maproom_advanced {
             return CachedCell(cellX, cellY, zone.id, 0);
         }
 
+        internal static function ReadCell(cellX:int, cellY:int, loadedSince:int = 0):Object {
+            return CachedCell(cellX, cellY, GetCellZone(cellX, cellY).id, loadedSince);
+        }
+
         private static function CachedCell(cellX:int, cellY:int, zoneId:int, loadedSince:int):Object {
             var zone:objZone = _zones[zoneId];
             if (zone && zone.loadedAt >= loadedSince && zone.data && zone.data[cellX]) {
