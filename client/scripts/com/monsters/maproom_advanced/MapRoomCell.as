@@ -777,20 +777,7 @@ package com.monsters.maproom_advanced {
             else {
                 mc.mcPlayer.mcFlag.nameBar.mcBar.width = 100;
             }
-            if (this._inRange) {
-                if (this._over) {
-                    mc.mcGlow.gotoAndStop(4);
-                }
-                else {
-                    mc.mcGlow.gotoAndStop(3);
-                }
-            }
-            else if (this._over) {
-                mc.mcGlow.gotoAndStop(2);
-            }
-            else {
-                mc.mcGlow.gotoAndStop(1);
-            }
+            this.UpdateGlowFrame();
             if (this._monsterData) {
                 if (Boolean(this._monsterData.finishtime) && this._monsterData.finishtime > GLOBAL.Timestamp()) {
                     this._workerBusy = true;
@@ -818,6 +805,16 @@ package com.monsters.maproom_advanced {
                         MapRoom.PreAcceptInvitation(MapRoom._mc as MovieClip);
                     });
                 mc.mcPrompt.bNo.addEventListener(MouseEvent.MOUSE_UP, MapRoom.RejectInvitation);
+            }
+        }
+
+        internal function UpdateGlowFrame():void {
+            var frame:int = this._inRange ? 3 : 1;
+            if (this._over) {
+                ++frame;
+            }
+            if (mc.mcGlow.currentFrame != frame) {
+                mc.mcGlow.gotoAndStop(frame);
             }
         }
 
@@ -855,20 +852,7 @@ package com.monsters.maproom_advanced {
                 this._alliance.Relations(ALLIANCES._allianceID);
             }
             --this._dataAge;
-            if (this._inRange) {
-                if (this._over) {
-                    mc.mcGlow.gotoAndStop(4);
-                }
-                else {
-                    mc.mcGlow.gotoAndStop(3);
-                }
-            }
-            else if (this._over) {
-                mc.mcGlow.gotoAndStop(2);
-            }
-            else {
-                mc.mcGlow.gotoAndStop(1);
-            }
+            this.UpdateGlowFrame();
             var _loc2_:Boolean = true;
             if (!this._mine) {
                 mc.mcPlayer.mcWorker.visible = false;
@@ -1319,6 +1303,24 @@ package com.monsters.maproom_advanced {
         }
 
         private function SetupAlliance():void {
+            // Most cells have no alliance. Set the final name-bar frames directly.
+            if (!this._allianceID) {
+                var flag:MovieClip = mc.mcPlayer.mcFlag;
+                var barFrame:String = "none";
+                if (this._base == 1) {
+                    barFrame = "wmyard";
+                }
+                else if (this._mine && (this._base == 2 || this._base == 3)) {
+                    barFrame = "player";
+                }
+                flag.gotoAndStop("noAlliance");
+                flag.nameBar.mcBar.gotoAndStop(barFrame);
+                flag.nameBar.mcBG.gotoAndStop(barFrame);
+                flag.pic.visible = false;
+                flag.visible = true;
+                return;
+            }
+
             var _loc1_:int = 0;
             mc.mcPlayer.mcFlag.visible = false;
             mc.mcPlayer.mcFlag.pic.visible = false;
@@ -1326,45 +1328,36 @@ package com.monsters.maproom_advanced {
             mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("none");
             mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("none");
             mc.mcPlayer.mcFlag.pic.visible = false;
-            if (this._allianceID) {
-                mc.mcPlayer.mcFlag.gotoAndStop("inAllianceNoPic");
-                _loc1_ = int(mc.mcPlayer.mcFlag.pic.mcImage.numChildren);
-                while (_loc1_--) {
-                    mc.mcPlayer.mcFlag.pic.mcImage.removeChildAt(_loc1_);
-                }
-                if (this._alliance) {
-                    mc.mcPlayer.mcFlag.visible = true;
-                    if (Boolean(this._alliance.relationship) || this._alliance.relationship == 0) {
-                        switch (this._alliance.relationship) {
-                            case -1:
-                                mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("hostile");
-                                mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("hostile");
-                                break;
-                            case 1:
-                                mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("friendly");
-                                mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("friendly");
-                                break;
-                            case 4:
-                                mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("ally");
-                                mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("ally");
-                                break;
-                            case 5:
-                                mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("leader");
-                                mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("leader");
-                                break;
-                            default:
-                                mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("neutral");
-                                mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("neutral");
-                        }
+            mc.mcPlayer.mcFlag.gotoAndStop("inAllianceNoPic");
+            _loc1_ = int(mc.mcPlayer.mcFlag.pic.mcImage.numChildren);
+            while (_loc1_--) {
+                mc.mcPlayer.mcFlag.pic.mcImage.removeChildAt(_loc1_);
+            }
+            if (this._alliance) {
+                mc.mcPlayer.mcFlag.visible = true;
+                if (Boolean(this._alliance.relationship) || this._alliance.relationship == 0) {
+                    switch (this._alliance.relationship) {
+                        case -1:
+                            mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("hostile");
+                            mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("hostile");
+                            break;
+                        case 1:
+                            mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("friendly");
+                            mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("friendly");
+                            break;
+                        case 4:
+                            mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("ally");
+                            mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("ally");
+                            break;
+                        case 5:
+                            mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("leader");
+                            mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("leader");
+                            break;
+                        default:
+                            mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("neutral");
+                            mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("neutral");
                     }
                 }
-            }
-            else {
-                mc.mcPlayer.mcFlag.gotoAndStop("noAlliance");
-                mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("none");
-                mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("none");
-                mc.mcPlayer.mcFlag.pic.visible = false;
-                mc.mcPlayer.mcFlag.visible = true;
             }
             if (this._base > 0) {
                 mc.mcPlayer.mcFlag.gotoAndStop("noAlliance");
@@ -1373,15 +1366,9 @@ package com.monsters.maproom_advanced {
                     mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("wmyard");
                     mc.mcPlayer.mcFlag.pic.visible = false;
                 }
-                else if (this._base == 2 || this._base == 3) {
-                    if (this._mine) {
-                        mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("player");
-                        mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("player");
-                    }
-                    else if (!this._allianceID) {
-                        mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("none");
-                        mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("none");
-                    }
+                else if (this._mine && (this._base == 2 || this._base == 3)) {
+                    mc.mcPlayer.mcFlag.nameBar.mcBar.gotoAndStop("player");
+                    mc.mcPlayer.mcFlag.nameBar.mcBG.gotoAndStop("player");
                 }
                 mc.mcPlayer.mcFlag.visible = true;
             }

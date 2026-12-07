@@ -635,7 +635,7 @@ package com.monsters.maproom_advanced {
                 ALLIANCES.ProcessAlliances(serverData.alliancedata);
             }
             if (_open && _mc) {
-                _mc.Update(true);
+                _mc.QueueAreaUpdate();
             }
             else if (BASE._needCurrentCell && BASE._currentCellLoc) {
                 var location:Point = BASE._currentCellLoc;
@@ -1146,20 +1146,22 @@ package com.monsters.maproom_advanced {
                 if (_mc != null) {
                     ClosePopup();
                 }
-                _mc = new MapRoomPopup();
+                var currentCell:IMapRoomCell = GLOBAL._currentCell;
+                var center:Point = currentCell ? new Point(currentCell.cellX, currentCell.cellY) : _homePoint;
+                PrefetchCellArea(center.x, center.y, currentCell != null);
+                _mc = new MapRoomPopup(center);
                 _mc.Setup();
                 BASE.Cleanup();
                 GLOBAL._layerUI.addChild(_mc);
                 UI2.SetupHUD();
-                if (GLOBAL._currentCell) {
-                    GetCell(GLOBAL._currentCell.cellX, GLOBAL._currentCell.cellY, true);
-                    _mc.JumpTo(new Point(GLOBAL._currentCell.cellX, GLOBAL._currentCell.cellY));
+                _mc.Update();
+                if (currentCell) {
                     if (_showEnemyWait) {
-                        _mc.ShowInfoEnemy(GLOBAL._currentCell as MapRoomCell, true);
+                        _mc.ShowInfoEnemy(currentCell as MapRoomCell, true);
                         _showEnemyWait = false;
                     }
                     else if (_showAttackWait) {
-                        _mc.ShowAttack(GLOBAL._currentCell as MapRoomCell);
+                        _mc.ShowAttack(currentCell as MapRoomCell);
                         _showAttackWait = false;
                     }
                 }
@@ -1167,21 +1169,17 @@ package com.monsters.maproom_advanced {
                     GLOBAL.Message(KEYS.Get("empiredestroyed_newbase"));
                     _empiredestroyed = false;
                 }
-                if (GLOBAL._ROOT.stage.displayState == StageDisplayState.NORMAL) {
-                    if (Chat._bymChat) {
+                var windowed:Boolean = GLOBAL._ROOT.stage.displayState == StageDisplayState.NORMAL;
+                if (Chat._bymChat) {
+                    if (windowed) {
                         Chat._bymChat.show();
                     }
-                    if (UI_BOTTOM._missions) {
-                        UI_BOTTOM._missions.visible = true;
-                    }
-                }
-                else {
-                    if (Chat._bymChat) {
+                    else {
                         Chat._bymChat.hide();
                     }
-                    if (UI_BOTTOM._missions) {
-                        UI_BOTTOM._missions.visible = false;
-                    }
+                }
+                if (UI_BOTTOM._missions) {
+                    UI_BOTTOM._missions.visible = windowed;
                 }
             }
             Tutorial.ShowIfNeeded();
@@ -1226,6 +1224,7 @@ package com.monsters.maproom_advanced {
                 _mc.Setup();
                 BASE.Cleanup();
                 GLOBAL._layerWindows.addChild(_mc);
+                _mc.Update();
             }
         }
 

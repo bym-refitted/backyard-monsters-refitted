@@ -1081,7 +1081,6 @@ package {
             var _loc6_:Number = NaN;
             var _loc7_:* = false;
             var _loc8_:int = 0;
-            var _loc9_:int = 0;
             var _loc10_:int = 0;
 
             // Poll the server every 5 ticks to check for network connection
@@ -1172,12 +1171,8 @@ package {
                     _showMapWaiting = 0;
                     BASE.LoadNext();
                 }
-                // Comment: ReadyToShow() must be true before loading the map, otherwise it loads forever
-                else if (_showMapWaiting && BASE._saveCounterA == BASE._saveCounterB && !BASE._saving && !BASE._loading && MapRoomManager.instance.ReadyToShow()) {
-                    _loc9_ = _showMapWaiting;
-                    _showMapWaiting = 0;
-                    PLEASEWAIT.Hide();
-                    MapRoomManager.instance.ShowDelayed();
+                else if (_showMapWaiting) {
+                    TryOpenMap();
                 }
                 if (BASE._needCurrentCell && GLOBAL._currentCell && !MapRoomManager.instance.isInMapRoom3 && BASE._saveCounterA == BASE._saveCounterB && !BASE._saving) {
                     PLEASEWAIT.Hide();
@@ -1186,6 +1181,17 @@ package {
                     BASE.LoadBase(null, 0, GLOBAL._currentCell.baseID, GLOBAL.e_BASE_MODE.BUILD, false, _loc10_);
                 }
             }
+        }
+
+        private static function TryOpenMap():Boolean {
+            if (BASE._saveCounterA != BASE._saveCounterB || BASE._saving || BASE._loading ||
+                !MapRoomManager.instance.ReadyToShow()) {
+                return false;
+            }
+            _showMapWaiting = 0;
+            PLEASEWAIT.Hide();
+            MapRoomManager.instance.ShowDelayed();
+            return true;
         }
 
         public static function addTickable(param1:ITickable):void {
@@ -1227,6 +1233,11 @@ package {
             var _loc15_:BFOUNDATION = null;
             if (!isHalted) {
                 _loc2_ = int(getTimer());
+                // MR2 can open as soon as the yard is ready, between simulation ticks.
+                if (_showMapWaiting && !_catchup && !_toggleYardWaiting && !_nextOutpostWaiting &&
+                    MapRoomManager.instance.isInMapRoom2) {
+                    TryOpenMap();
+                }
                 SOUNDS.Tick();
                 MapRoomManager.instance.TickFast();
                 if (_render) {
