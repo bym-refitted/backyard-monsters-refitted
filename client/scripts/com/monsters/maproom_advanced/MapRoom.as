@@ -167,19 +167,24 @@ package com.monsters.maproom_advanced {
         internal static function HideFromViewOnly():void {
             if (_open && GLOBAL.mode != GLOBAL.e_BASE_MODE.ATTACK && GLOBAL.mode != GLOBAL.e_BASE_MODE.WMATTACK) {
                 SOUNDS.Play("close");
-                _worldID = "";
-                _inviteBaseID = 0;
+                ClosePopup();
                 _viewOnly = false;
                 GLOBAL._currentCell = null;
                 _Setup(GLOBAL._mapHome);
-                if (_mc.parent) {
-                    _mc.parent.removeChild(_mc);
-                }
-                ClearCells();
-                _mc.Cleanup();
-                _mc = null;
             }
             _open = false;
+        }
+
+        private static function ClosePopup():void {
+            var popup:MapRoomPopup = _mc;
+            _mc = null;
+            ClearCells();
+            if (popup) {
+                if (popup.parent) {
+                    popup.parent.removeChild(popup);
+                }
+                popup.Cleanup();
+            }
         }
 
         internal static function ClearCells():void {
@@ -1129,8 +1134,7 @@ package com.monsters.maproom_advanced {
                 _open = true;
                 _reposition = false;
                 if (_mc != null) {
-                    _mc.Cleanup();
-                    _mc = null;
+                    ClosePopup();
                 }
                 _mc = new MapRoomPopup();
                 _mc.Setup();
@@ -1176,14 +1180,7 @@ package com.monsters.maproom_advanced {
         public function Hide():void {
             if (_open) {
                 SOUNDS.Play("close");
-                if (_mc && _mc.parent) {
-                    _mc.parent.removeChild(_mc);
-                }
-                ClearCells();
-                if (_mc) {
-                    _mc.Cleanup();
-                    _mc = null;
-                }
+                ClosePopup();
             }
             _open = false;
         }
@@ -1213,8 +1210,7 @@ package com.monsters.maproom_advanced {
             if (_open && (!_mc || _mc && !_mc.parent) && BASE._saveCounterA == BASE._saveCounterB) {
                 PLEASEWAIT.Hide();
                 if (_mc) {
-                    _mc.Cleanup();
-                    _mc = null;
+                    ClosePopup();
                 }
                 _mc = new MapRoomPopup();
                 _mc.Setup();

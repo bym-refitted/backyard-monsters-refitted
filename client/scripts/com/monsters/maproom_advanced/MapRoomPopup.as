@@ -7,6 +7,7 @@ package com.monsters.maproom_advanced {
     import flash.display.BitmapData;
     import flash.display.Loader;
     import flash.display.MovieClip;
+    import flash.display.Stage;
     import flash.display.StageDisplayState;
     import flash.events.Event;
     import flash.events.IOErrorEvent;
@@ -89,8 +90,7 @@ package com.monsters.maproom_advanced {
         private var _onHomeClick:Function;
 
         private var _onViewOnlyBookmarkClick:Function;
-
-        public static var s_Instance:MapRoomPopup = null;
+        private var _inputStage:Stage;
 
         private static const CLASSIC_STAGE_WIDTH:int = 1024;
 
@@ -246,12 +246,13 @@ package com.monsters.maproom_advanced {
             this.ResetGridOrigin(MapRoom._homePoint);
             this.LayoutCells(true);
             this._cellContainer.addEventListener(MouseEvent.MOUSE_DOWN, this.ContainerClick);
-            GLOBAL._ROOT.stage.addEventListener(MouseEvent.MOUSE_UP, this.ContainerRelease);
+            this.ListenForDragRelease();
             this.mcMask.mcBG.addChild(this._cellContainer);
         }
 
-        public static function get instance():MapRoomPopup {
-            return s_Instance = s_Instance || new MapRoomPopup();
+        private function ListenForDragRelease():void {
+            this._inputStage = GLOBAL._ROOT.stage;
+            this._inputStage.addEventListener(MouseEvent.MOUSE_UP, this.ContainerRelease);
         }
 
         private function JumpPopupShow(param1:MouseEvent = null):void {
@@ -488,20 +489,14 @@ package com.monsters.maproom_advanced {
                 BASE.yardType = EnumYardType.MAIN_YARD;
                 BASE.LoadBase(null, 0, GLOBAL._homeBaseID, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
             }
-            SOUNDS.Play("close");
-            this.Cleanup();
-            MapRoomManager.instance.Hide();
-        }
-
-        public function CloseMapRoomAfterMigration():void {
-            BASE.yardType = EnumYardType.MAIN_YARD;
-            BASE.LoadBase(null, 0, GLOBAL._homeBaseID, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
-            this.Cleanup();
-            MapRoomManager.instance.Hide();
         }
 
         public function Cleanup():void {
             removeEventListener(Event.ENTER_FRAME, this.ResizeWindow);
+            if (this._inputStage) {
+                this._inputStage.removeEventListener(MouseEvent.MOUSE_UP, this.ContainerRelease);
+                this._inputStage = null;
+            }
             var i:int = 0;
             this.HideBookmarkMenu();
 
@@ -560,7 +555,6 @@ package com.monsters.maproom_advanced {
                 }
                 this._cellContainer.removeEventListener(MouseEvent.MOUSE_DOWN, this.ContainerClick);
                 this._cellContainer.removeEventListener(MouseEvent.MOUSE_MOVE, this.ContainerMove);
-                GLOBAL._ROOT.stage.removeEventListener(MouseEvent.MOUSE_UP, this.ContainerRelease);
                 if (this._cellContainer.parent) {
                     this._cellContainer.parent.removeChild(this._cellContainer);
                 }
@@ -583,23 +577,16 @@ package com.monsters.maproom_advanced {
             }
             this._tempMovePoint = null;
             this._lastBuffCount = -1;
-            if (!MapRoom._viewOnly) {
-                if (this._onHomeClick != null) {
-                    this.bHome.removeEventListener(MouseEvent.CLICK, this._onHomeClick);
-                    this._onHomeClick = null;
-                }
+            if (this._onHomeClick != null) {
+                this.bHome.removeEventListener(MouseEvent.CLICK, this._onHomeClick);
                 this.bJump.removeEventListener(MouseEvent.CLICK, this.JumpPopupShow);
                 this.bBookmarks.removeEventListener(MouseEvent.CLICK, this.ShowBookmarkMenu);
+                this._onHomeClick = null;
             }
-            else {
-                if (this._onViewOnlyBookmarkClick != null) {
-                    this.bBookmarks.removeEventListener(MouseEvent.CLICK, this._onViewOnlyBookmarkClick);
-                    this._onViewOnlyBookmarkClick = null;
-                }
+            if (this._onViewOnlyBookmarkClick != null) {
+                this.bBookmarks.removeEventListener(MouseEvent.CLICK, this._onViewOnlyBookmarkClick);
+                this._onViewOnlyBookmarkClick = null;
             }
-
-            MapRoom.ClearCells();
-            s_Instance = null;
         }
 
         public function Setup():void {
