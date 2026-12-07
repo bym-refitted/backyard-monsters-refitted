@@ -11,6 +11,7 @@ package com.monsters.maproom_advanced {
     import com.monsters.maproom_manager.IMapRoom;
     import com.monsters.maproom_manager.IMapRoomCell;
     import com.monsters.maproom_manager.MapRoomManager;
+    import com.monsters.player.Player;
     import com.monsters.ui.UI_BOTTOM;
     import flash.display.BitmapData;
     import flash.display.DisplayObjectContainer;
@@ -20,6 +21,8 @@ package com.monsters.maproom_advanced {
     import flash.geom.Point;
     import flash.utils.Dictionary;
     import flash.utils.Timer;
+    import flash.utils.getTimer;
+    import flash.utils.setTimeout;
 
     public class MapRoom implements IMapRoom {
 
@@ -67,8 +70,6 @@ package com.monsters.maproom_advanced {
 
         private static var _monsterTargetRef:MapRoomCell;
 
-        private static var _requestedZones:Array;
-
         private static var _showEnemyWait:Boolean = false;
 
         private static var _resourceCounter:int = 0;
@@ -99,9 +100,29 @@ package com.monsters.maproom_advanced {
 
         private static var _showAttackWait:Boolean = false;
 
-        private static var _pendingMapCellDataRequests:Array = [];
+        private static const MAX_OPENING_AREA_LOADS:int = 4;
+        private static var _queuedAreaRequests:Vector.<MapAreaRequest> = new Vector.<MapAreaRequest>();
+        // This index owns both queued and in-flight requests for the current map.
+        private static var _areaRequests:Object = {};
+        // Discarded in-flight requests still occupy slots until their callbacks arrive.
+        private static var _activeAreaLoads:int;
+        private static var _resourceSequence:uint;
+        private static var _appliedResourceSequence:uint;
 
-        private static var _priorityMapCellsToRequest:Array = [];
+        private static const PREPARATION_REFRESH_MS:int = 22000;
+        private static const PREPARATION_LIFETIME_MS:int = 30000;
+        private static const PREPARATION_FRAME_BUDGET_MS:int = 5;
+        private static const PREPARATION_START_DELAY_MS:int = 400;
+        private static var _preparedPopup:MapRoomPopup;
+        private static var _preparedPlayer:Player;
+        private static var _preparedYard:Number;
+        private static var _preparedHome:Point;
+        private static var _preparationStarted:int;
+        private static var _preparedDataAt:int;
+        private static var _lastPreparationFrame:int;
+        private static var _prepareAfter:int;
+        private static var _lastStageWidth:int;
+        private static var _lastStageHeight:int;
 
         internal static var _smokeBMD:BitmapData;
 
@@ -138,6 +159,9 @@ package com.monsters.maproom_advanced {
         }
 
         public static function _Setup(param1:Point, param2:String = "", param3:Number = 0, param4:Boolean = false, param5:Thread = null):void {
+            if (_viewOnly != param4 || param4 && _worldID != param2) {
+                ClearAreas();
+            }
             _homePoint = param1;
             _worldID = param2;
             _inviteBaseID = param3;
@@ -160,35 +184,65 @@ package com.monsters.maproom_advanced {
             _saveErrors = 0;
             _showEnemyWait = false;
             _showAttackWait = false;
-            _requestedZones = [];
             FriendPicker.ClearContacts();
         }
 
         internal static function HideFromViewOnly():void {
             if (_open && GLOBAL.mode != GLOBAL.e_BASE_MODE.ATTACK && GLOBAL.mode != GLOBAL.e_BASE_MODE.WMATTACK) {
                 SOUNDS.Play("close");
-                _worldID = "";
-                _inviteBaseID = 0;
+                ClosePopup();
                 _viewOnly = false;
                 GLOBAL._currentCell = null;
                 _Setup(GLOBAL._mapHome);
-                if (_mc.parent) {
-                    _mc.parent.removeChild(_mc);
-                }
-                ClearCells();
-                _mc.Cleanup();
-                _mc = null;
             }
             _open = false;
         }
 
+        private static function ClosePopup():void {
+            var popup:MapRoomPopup = _mc;
+            _mc = null;
+            ClearCells();
+            if (popup) {
+                if (popup.parent) {
+                    popup.parent.removeChild(popup);
+                }
+                popup.Cleanup();
+            }
+        }
+
         internal static function ClearCells():void {
-            _zones = {};
+            ClearAreas();
             if (_homeCell) {
                 _homeCell.StopTimelines();
             }
             if (GLOBAL._currentCell is MapRoomCell) {
                 (GLOBAL._currentCell as MapRoomCell).StopTimelines();
+            }
+        }
+
+        private static function ClearAreas():void {
+            var prepared:MapRoomPopup = TakePreparation();
+            _zones = {};
+            _areaRequests = {};
+            _queuedAreaRequests.length = 0;
+            _resourceCounter = 0;
+            _saveErrors = 0;
+            if (prepared) {
+                prepared.Cleanup();
+            }
+        }
+
+        private static function TakePreparation():MapRoomPopup {
+            var prepared:MapRoomPopup = _preparedPopup;
+            _preparedPopup = null;
+            _preparedPlayer = null;
+            _preparedHome = null;
+            return prepared;
+        }
+
+        public static function DiscardPreparation():void {
+            if (_preparedPopup) {
+                ClearAreas();
             }
         }
 
@@ -497,161 +551,170 @@ package com.monsters.maproom_advanced {
                 };
         }
 
-        private static function RequestData(point:Point, hasForce:Boolean = false):void {
-            var z:objZone = null;
-            var loadvars:Array = null;
-            var dataRequest:Object = null;
-            var handleLoadSuccessful:Function = null;
-            var handleLoadError:Function = null;
-            var addRequestToQueue:Function = null;
-            var trySendRequest:Function = null;
-            var addRequest:Function = null;
-            var zonePoint:Point = point;
-            var force:Boolean = hasForce;
-            var zoneID:int = zonePoint.x * 10000 + zonePoint.y;
-            var getAreaURL:String = GLOBAL._mapURL + "getarea";
-            var getResources:int = 0;
-            var requestRetryTimer:Timer = null;
-            if (force || GLOBAL.Timestamp() > _resourceCounter + 20) {
-                getResources = 1;
-                _resourceCounter = GLOBAL.Timestamp();
-                force = true;
-            }
-            if (_zones[zoneID]) {
-                z = _zones[zoneID];
-            }
-            else {
-                z = new objZone();
-                _zones[zoneID] = z;
-            }
-            if (force || GLOBAL.Timestamp() - z.updated > 30) {
-                handleLoadSuccessful = function(serverData:Object):void {
-                    var zoneId:int = 0;
-                    var resourceIndex:int = 0;
-                    var allianceData:Array = null;
-                    var cell:Object = null;
-                    _pendingMapCellDataRequests.shift();
-                    if (_pendingMapCellDataRequests.length > 0) {
-                        trySendRequest();
+        internal static function PrefetchCellArea(cellX:int, cellY:int, force:Boolean = false):void {
+            RequestData(GetCellZone(cellX, cellY).point, force, true);
+        }
+
+        private static function RequestData(point:Point, force:Boolean = false, opening:Boolean = false):void {
+            var zoneId:int = point.x * 10000 + point.y;
+            var now:int = GLOBAL.Timestamp();
+            // A yard's resources are managed by the yard until the map actually opens.
+            var sendResources:Boolean = (_open || BASE._needCurrentCell) && (force || now > _resourceCounter + 20);
+            var pending:MapAreaRequest = _areaRequests[zoneId];
+            if (pending) {
+                pending.opening ||= opening;
+                if (sendResources) {
+                    if (!pending.loading) {
+                        pending.sendResources = true;
                     }
-                    if (!_open && !BASE._needCurrentCell) {
-                        return;
+                    else if (force || !pending.sendResources) {
+                        pending.refreshAfterLoad = true;
                     }
-                    if (serverData && !serverData.error && Boolean(serverData.data)) {
-                        zoneId = serverData.x * 10000 + serverData.y;
-                        if (!_zones[zoneId]) {
-                            _zones[zoneId] = new objZone();
-                        }
-                        _zones[zoneId].data = serverData.data;
-                        if (serverData.resources) {
-                            resourceIndex = 1;
-                            while (resourceIndex < 5) {
-                                GLOBAL._resources["r" + resourceIndex].Set(serverData.resources["r" + resourceIndex]);
-                                GLOBAL._hpResources["r" + resourceIndex] = GLOBAL._resources["r" + resourceIndex].Get();
-                                GLOBAL._resources["r" + resourceIndex + "max"] = serverData.resources["r" + resourceIndex + "max"];
-                                GLOBAL._hpResources["r" + resourceIndex + "max"] = serverData.resources["r" + resourceIndex + "max"];
-                                resourceIndex++;
-                            }
-                        }
-                        if (serverData.alliancedata) {
-                            allianceData = serverData.alliancedata;
-                            ALLIANCES.ProcessAlliances(allianceData);
-                        }
-                        if (MapRoom._open) {
-                            MapRoom._mc.Update(true);
-                        }
-                        else if (BASE._needCurrentCell) {
-                            if (_zones && _zones[zoneId] && Boolean(_zones[zoneId].data) && Boolean(_zones[zoneId].data[BASE._currentCellLoc.x])) {
-                                cell = _zones[zoneId].data[BASE._currentCellLoc.x][BASE._currentCellLoc.y];
-                                GLOBAL._currentCell = new MapRoomCell();
-                                (GLOBAL._currentCell as MapRoomCell).Setup(cell);
-                                (GLOBAL._currentCell as MapRoomCell).cellX = BASE._currentCellLoc.x;
-                                (GLOBAL._currentCell as MapRoomCell).cellY = BASE._currentCellLoc.y;
-                                (GLOBAL._currentCell as MapRoomCell).StopTimelines();
-                                _zones = {};
-                            }
-                        }
-                    }
-                    else if (Boolean(serverData) && !serverData.data) {
-                        LOGGER.Log("err", "MapRoom.Data NO DATA");
-                    }
-                    else {
-                        LOGGER.Log("err", "MapRoom.Data", serverData.error);
-                    }
-                };
-                handleLoadError = function(param1:IOErrorEvent):void {
-                    ++_saveErrors;
-                    if (_saveErrors >= 3) {
-                        LOGGER.Log("err", "MapRoom.RequestData HTTP");
-                        GLOBAL.ErrorMessage("WorldMapRoom.RequestData HTTP");
-                    }
-                };
-                trySendRequest = function():void {
-                    // add any priority zones to the front of the request queue, so they can be loaded first.
-                    while (_priorityMapCellsToRequest.length > 0) {
-                        var point:Point = _priorityMapCellsToRequest[0];
-                        var pendingIndex:int = GetPendingZoneRequestIndex(point.x, point.y);
-                        var pendingRequest:Object = null;
-                        if (pendingIndex == -1) {
-                            addRequestToQueue(point, 0, true);
-                        }
-                        else if (pendingIndex > 0) {
-                            // moving existing request
-                            pendingRequest = _pendingMapCellDataRequests[pendingIndex].loadvars;
-                            _pendingMapCellDataRequests.splice(pendingIndex, 1);
-                            addRequestToQueue(point, pendingRequest[4][1], true);
-                        }
-                        _priorityMapCellsToRequest.shift();
-                    }
-                    // sending getarea request to server. if the zone has a cell undergoing a monster transfer, wait until it is finished first.
-                    var getCellData:Object = _pendingMapCellDataRequests[0];
-                    if (!ZoneHasPendingTransferRequest(getCellData.loadvars[0][1] * 10000 + getCellData.loadvars[1][1])) {
-                        if (requestRetryTimer) {
-                            requestRetryTimer.stop();
-                            requestRetryTimer.removeEventListener(TimerEvent.TIMER, trySendRequest);
-                            requestRetryTimer = null;
-                        }
-                        new URLLoaderApi().load(getCellData.url, getCellData.loadvars, handleLoadSuccessful, handleLoadError);
-                    }
-                    else {
-                        if (!requestRetryTimer) {
-                            requestRetryTimer = new Timer(200, 1);
-                            requestRetryTimer.addEventListener(TimerEvent.TIMER, trySendRequest);
-                        }
-                        requestRetryTimer.reset();
-                        requestRetryTimer.start();
-                    }
-                };
-                addRequestToQueue = function(point:Point, resources:int, addToFront:Boolean = false):void {
-                    loadvars = [["x", int(point.x)], ["y", int(point.y)], ["width", _zoneWidth], ["height", _zoneHeight], ["sendresources", resources]];
-                    if (_viewOnly) {
-                        loadvars.push(["worldid", _worldID]);
-                    }
-                    dataRequest = {
-                            "url": getAreaURL,
-                            "loadvars": loadvars
-                        };
-                    if (addToFront) {
-                        _pendingMapCellDataRequests.unshift(dataRequest);
-                    }
-                    else {
-                        _pendingMapCellDataRequests.push(dataRequest);
-                    }
-                };
-                z.updated = GLOBAL.Timestamp() + int(Math.random() * 10);
-                _saveErrors = 0;
-                addRequestToQueue(zonePoint, getResources);
-                if (_pendingMapCellDataRequests.length == 1) {
-                    trySendRequest();
+                    _resourceCounter = now;
                 }
+                return;
+            }
+
+            var zone:objZone = _zones[zoneId];
+            if (zone && !force && !sendResources && now <= zone.refreshAfter) {
+                return;
+            }
+            if (!zone) {
+                zone = new objZone();
+                _zones[zoneId] = zone;
+            }
+            zone.refreshAfter = now + 30 + int(Math.random() * 10);
+            if (sendResources) {
+                _resourceCounter = now;
+            }
+            var request:MapAreaRequest = new MapAreaRequest(zoneId, point, sendResources, opening);
+            _areaRequests[zoneId] = request;
+            _queuedAreaRequests.push(request);
+            SendAreaRequests();
+        }
+
+        private static function SendAreaRequests():void {
+            for (var index:int = 0; index < _queuedAreaRequests.length && _activeAreaLoads < MAX_OPENING_AREA_LOADS;) {
+                var request:MapAreaRequest = _queuedAreaRequests[index];
+                // Panning and refreshes keep their normal request pace after the first viewport.
+                if ((_activeAreaLoads > 0 && !request.opening) || ZoneHasPendingTransferRequest(request.id)) {
+                    ++index;
+                    continue;
+                }
+                _queuedAreaRequests.splice(index, 1);
+                LoadArea(request);
+            }
+        }
+
+        private static function LoadArea(request:MapAreaRequest):void {
+            request.loading = true;
+            ++_activeAreaLoads;
+            if (request.sendResources) {
+                request.resourceSequence = ++_resourceSequence;
+            }
+            var vars:Array = [["x", int(request.point.x)], ["y", int(request.point.y)], ["width", _zoneWidth],
+                ["height", _zoneHeight], ["sendresources", int(request.sendResources)]];
+            if (_viewOnly) {
+                vars.push(["worldid", _worldID]);
+            }
+            try {
+                new URLLoaderApi().load(GLOBAL._mapURL + "getarea", vars,
+                    function(data:Object):void { AreaLoaded(request, data); },
+                    function(error:IOErrorEvent):void { AreaLoadFailed(request); }, true);
+            }
+            catch (error:Error) {
+                // A synchronous loader failure must release its slot too.
+                setTimeout(AreaLoadFailed, 0, request);
+            }
+        }
+
+        private static function FinishAreaLoad(request:MapAreaRequest):Boolean {
+            --_activeAreaLoads;
+            // Requests already in flight may finish after leaving or switching worlds.
+            var current:Boolean = _areaRequests[request.id] === request;
+            if (current) {
+                delete _areaRequests[request.id];
+                if (request.refreshAfterLoad) {
+                    RequestData(request.point, true);
+                }
+            }
+            SendAreaRequests();
+            return current && (_open || _preparedPopup != null || BASE._needCurrentCell);
+        }
+
+        private static function AreaLoaded(request:MapAreaRequest, serverData:Object):void {
+            if (!FinishAreaLoad(request)) {
+                return;
+            }
+            if (!serverData || serverData.error || !serverData.data) {
+                LOGGER.Log("err", "MapRoom.Data", serverData && serverData.error ? serverData.error : "NO DATA");
+                return;
+            }
+
+            _saveErrors = 0;
+            var zone:objZone = _zones[request.id];
+            zone.data = serverData.data;
+            zone.loadedAt = getTimer();
+            if (serverData.resources && request.resourceSequence > _appliedResourceSequence) {
+                _appliedResourceSequence = request.resourceSequence;
+                for (var index:int = 1; index < 5; ++index) {
+                    var resource:String = "r" + index;
+                    GLOBAL._resources[resource].Set(serverData.resources[resource]);
+                    GLOBAL._hpResources[resource] = GLOBAL._resources[resource].Get();
+                    GLOBAL._resources[resource + "max"] = serverData.resources[resource + "max"];
+                    GLOBAL._hpResources[resource + "max"] = GLOBAL._resources[resource + "max"];
+                }
+            }
+            if (serverData.alliancedata) {
+                ALLIANCES.ProcessAlliances(serverData.alliancedata);
+            }
+            if (_open && _mc) {
+                _mc.QueueAreaUpdate();
+            }
+            else if (BASE._needCurrentCell && BASE._currentCellLoc) {
+                var location:Point = BASE._currentCellLoc;
+                var column:Object = zone.data[location.x];
+                if (column && column[location.y]) {
+                    var cell:MapRoomCell = new MapRoomCell();
+                    cell.Setup(column[location.y]);
+                    cell.cellX = location.x;
+                    cell.cellY = location.y;
+                    cell.StopTimelines();
+                    GLOBAL._currentCell = cell;
+                    ClearAreas();
+                }
+            }
+        }
+
+        private static function AreaLoadFailed(request:MapAreaRequest):void {
+            if (_areaRequests[request.id] === request && !request.retried) {
+                --_activeAreaLoads;
+                request.loading = false;
+                request.retried = true;
+                _queuedAreaRequests.push(request);
+                SendAreaRequests();
+                return;
+            }
+            if (FinishAreaLoad(request) && (_open || BASE._needCurrentCell) && ++_saveErrors >= 3) {
+                LOGGER.Log("err", "MapRoom.RequestData HTTP");
+                GLOBAL.ErrorMessage("WorldMapRoom.RequestData HTTP");
             }
         }
 
         internal static function GetCell(cellX:int, cellY:int, param3:Boolean = false):Object {
             var zone:Object = GetCellZone(cellX, cellY);
             RequestData(zone.point, param3);
-            if (_zones && _zones[zone.id] && Boolean(_zones[zone.id].data) && Boolean(_zones[zone.id].data[cellX])) {
-                return _zones[zone.id].data[cellX][cellY];
+            return CachedCell(cellX, cellY, zone.id, 0);
+        }
+
+        internal static function ReadCell(cellX:int, cellY:int, loadedSince:int = 0):Object {
+            return CachedCell(cellX, cellY, GetCellZone(cellX, cellY).id, loadedSince);
+        }
+
+        private static function CachedCell(cellX:int, cellY:int, zoneId:int, loadedSince:int):Object {
+            var zone:objZone = _zones[zoneId];
+            if (zone && zone.loadedAt >= loadedSince && zone.data && zone.data[cellX]) {
+                return zone.data[cellX][cellY];
             }
             return null;
         }
@@ -749,7 +812,7 @@ package com.monsters.maproom_advanced {
                                     GLOBAL.Message(KEYS.Get("newmap_tr_space", {"v1": _monstersTransferred}));
                                     if (_monstersTransferred == 0) {
                                         _monsterTransfer = {};
-                                        _pendingTransferRequest = false;
+                                        ResumeAreaRequests();
                                         return;
                                     }
                                 }
@@ -798,13 +861,13 @@ package com.monsters.maproom_advanced {
                                 GLOBAL.Message(KEYS.Get("msg_err_transfer") + param1.error);
                             }
                             _monsterTransfer = {};
-                            _pendingTransferRequest = false;
+                            ResumeAreaRequests();
                         };
                         transferError = function(param1:IOErrorEvent):void {
                             PLEASEWAIT.Hide();
                             GLOBAL.Message(KEYS.Get("msg_err_transfer") + param1.text);
                             _monsterTransfer = {};
-                            _pendingTransferRequest = false;
+                            ResumeAreaRequests();
                         };
                         actualTransfer = {};
                         finalMonsters = {};
@@ -895,9 +958,9 @@ package com.monsters.maproom_advanced {
                         transferVars = [["frombaseid", _monsterSource._baseID], ["tobaseid", _monsterTargetRef._baseID], ["monsters", JSON.stringify([srcMonsterData, targetMonsterData])]];
                         trySendTransfer = function():void {
                             // send transfer request after any getarea requests containing the source/target cells finish, to ensure the cells are up-to-date.
-                            var sourcePendingZoneIdx:int = GetPendingZoneRequestIndex(_monsterSource.cellX, _monsterSource.cellY);
-                            var targetPendingZoneIdx:int = zoneSource.id == zoneTarget.id ? sourcePendingZoneIdx : GetPendingZoneRequestIndex(_monsterTargetRef.cellX, _monsterTargetRef.cellY);
-                            if (sourcePendingZoneIdx == -1 && targetPendingZoneIdx == -1) {
+                            var sourceRequest:MapAreaRequest = _areaRequests[zoneSource.id];
+                            var targetRequest:MapAreaRequest = _areaRequests[zoneTarget.id];
+                            if (!sourceRequest && !targetRequest) {
                                 if (transferRetryTimer) {
                                     transferRetryTimer.stop();
                                     transferRetryTimer.removeEventListener(TimerEvent.TIMER, trySendTransfer);
@@ -914,13 +977,8 @@ package com.monsters.maproom_advanced {
                                 transferRetryTimer.reset();
                                 transferRetryTimer.start();
                                 if (!addedToPriority) {
-                                    // mark zones containing the source/target cell to be moved to the front of the _pendingMapCellDataRequests queue
-                                    if (sourcePendingZoneIdx > 0) {
-                                        _priorityMapCellsToRequest.push(zoneSource.point);
-                                    }
-                                    if (targetPendingZoneIdx > 0 && zoneSource.id != zoneTarget.id) {
-                                        _priorityMapCellsToRequest.push(zoneTarget.point);
-                                    }
+                                    PrioritizeAreaRequest(targetRequest);
+                                    PrioritizeAreaRequest(sourceRequest);
                                     addedToPriority = true;
                                 }
                             }
@@ -950,7 +1008,7 @@ package com.monsters.maproom_advanced {
             _monsterTransfer = {};
             _resourceTransferInProgress = false;
             _monsterTransferInProgress = false;
-            _pendingTransferRequest = false;
+            ResumeAreaRequests();
         }
 
         internal static function Resize():void {
@@ -1018,25 +1076,17 @@ package com.monsters.maproom_advanced {
             }
         }
 
-        internal static function GetPendingZoneRequestIndex(cellX:int, cellY:int):int {
-            if (_pendingMapCellDataRequests.length == 0) {
-                return -1;
+        private static function PrioritizeAreaRequest(request:MapAreaRequest):void {
+            var index:int = _queuedAreaRequests.indexOf(request);
+            if (index > 0) {
+                _queuedAreaRequests.splice(index, 1);
+                _queuedAreaRequests.unshift(request);
             }
-            var idx:int = -1;
-            var req:Object = null;
-            var cellZone:Object = GetCellZone(cellX, cellY);
-            for each (req in _pendingMapCellDataRequests) {
-                idx += 1;
-                if (req.loadvars) {
-                    var reqX:int = int(req.loadvars[0][1]);
-                    var reqY:int = int(req.loadvars[1][1]);
-                    var reqZoneID:int = reqX * 10000 + reqY;
-                    if (reqZoneID == cellZone.id) {
-                        return idx;
-                    }
-                }
-            }
-            return -1;
+        }
+
+        private static function ResumeAreaRequests():void {
+            _pendingTransferRequest = false;
+            SendAreaRequests();
         }
 
         internal static function ZoneHasPendingTransferRequest(zoneId:int):Boolean {
@@ -1089,6 +1139,9 @@ package com.monsters.maproom_advanced {
         }
 
         public function set worldID(param1:String):void {
+            if (_viewOnly && _worldID != param1) {
+                ClearAreas();
+            }
             _worldID = param1;
         }
 
@@ -1129,23 +1182,23 @@ package com.monsters.maproom_advanced {
                 _open = true;
                 _reposition = false;
                 if (_mc != null) {
-                    _mc.Cleanup();
-                    _mc = null;
+                    ClosePopup();
                 }
-                _mc = new MapRoomPopup();
+                var currentCell:IMapRoomCell = GLOBAL._currentCell;
+                var center:Point = currentCell ? new Point(currentCell.cellX, currentCell.cellY) : _homePoint;
+                _mc = OpenViewport(center, currentCell != null);
                 _mc.Setup();
                 BASE.Cleanup();
                 GLOBAL._layerUI.addChild(_mc);
                 UI2.SetupHUD();
-                if (GLOBAL._currentCell) {
-                    GetCell(GLOBAL._currentCell.cellX, GLOBAL._currentCell.cellY, true);
-                    _mc.JumpTo(new Point(GLOBAL._currentCell.cellX, GLOBAL._currentCell.cellY));
+                _mc.Update();
+                if (currentCell) {
                     if (_showEnemyWait) {
-                        _mc.ShowInfoEnemy(GLOBAL._currentCell as MapRoomCell, true);
+                        _mc.ShowInfoEnemy(currentCell as MapRoomCell, true);
                         _showEnemyWait = false;
                     }
                     else if (_showAttackWait) {
-                        _mc.ShowAttack(GLOBAL._currentCell as MapRoomCell);
+                        _mc.ShowAttack(currentCell as MapRoomCell);
                         _showAttackWait = false;
                     }
                 }
@@ -1153,37 +1206,43 @@ package com.monsters.maproom_advanced {
                     GLOBAL.Message(KEYS.Get("empiredestroyed_newbase"));
                     _empiredestroyed = false;
                 }
-                if (GLOBAL._ROOT.stage.displayState == StageDisplayState.NORMAL) {
-                    if (Chat._bymChat) {
+                var windowed:Boolean = GLOBAL._ROOT.stage.displayState == StageDisplayState.NORMAL;
+                if (Chat._bymChat) {
+                    if (windowed) {
                         Chat._bymChat.show();
                     }
-                    if (UI_BOTTOM._missions) {
-                        UI_BOTTOM._missions.visible = true;
-                    }
-                }
-                else {
-                    if (Chat._bymChat) {
+                    else {
                         Chat._bymChat.hide();
                     }
-                    if (UI_BOTTOM._missions) {
-                        UI_BOTTOM._missions.visible = false;
-                    }
+                }
+                if (UI_BOTTOM._missions) {
+                    UI_BOTTOM._missions.visible = windowed;
                 }
             }
             Tutorial.ShowIfNeeded();
         }
 
+        private static function OpenViewport(center:Point, refreshCenter:Boolean):MapRoomPopup {
+            if (!PreparationMatches(center.x, center.y)) {
+                DiscardPreparation();
+                PrefetchCellArea(center.x, center.y, refreshCenter);
+                return new MapRoomPopup(center);
+            }
+
+            var popup:MapRoomPopup = TakePreparation();
+            var expired:Boolean = PreparationExpired(getTimer());
+            if (expired) {
+                ClearAreas();
+            }
+            PrefetchCellArea(center.x, center.y, refreshCenter);
+            popup.ActivatePrepared(expired);
+            return popup;
+        }
+
         public function Hide():void {
             if (_open) {
                 SOUNDS.Play("close");
-                if (_mc && _mc.parent) {
-                    _mc.parent.removeChild(_mc);
-                }
-                ClearCells();
-                if (_mc) {
-                    _mc.Cleanup();
-                    _mc = null;
-                }
+                ClosePopup();
             }
             _open = false;
         }
@@ -1198,8 +1257,12 @@ package com.monsters.maproom_advanced {
             return GetCell(param1, param2) as IMapRoomCell;
         }
 
-        public function LoadCell(param1:int, param2:int, param3:Boolean = false):void {
-            GetCell(param1, param2, param3);
+        public function LoadCell(cellX:int, cellY:int, force:Boolean = false):void {
+            if (BASE._needCurrentCell) {
+                // A yard switch starts its own read before the next fast tick.
+                DiscardPreparation();
+            }
+            GetCell(cellX, cellY, force);
         }
 
         public function CalculateCellId(param1:int, param2:int):int {
@@ -1213,17 +1276,94 @@ package com.monsters.maproom_advanced {
             if (_open && (!_mc || _mc && !_mc.parent) && BASE._saveCounterA == BASE._saveCounterB) {
                 PLEASEWAIT.Hide();
                 if (_mc) {
-                    _mc.Cleanup();
-                    _mc = null;
+                    ClosePopup();
                 }
                 _mc = new MapRoomPopup();
                 _mc.Setup();
                 BASE.Cleanup();
                 GLOBAL._layerWindows.addChild(_mc);
+                _mc.Update();
             }
         }
 
         public function TickFast():void {
+            if (_open) {
+                return;
+            }
+            var now:int = getTimer();
+            var frameInterval:int = now - _lastPreparationFrame;
+            _lastPreparationFrame = now;
+            if (!CanPrepare()) {
+                DiscardPreparation();
+                _prepareAfter = now + PREPARATION_START_DELAY_MS;
+                return;
+            }
+
+            var current:IMapRoomCell = GLOBAL._currentCell;
+            var x:int = current ? current.cellX : GLOBAL._mapHome.x;
+            var y:int = current ? current.cellY : GLOBAL._mapHome.y;
+            var width:int = GLOBAL._ROOT.stage.stageWidth;
+            var height:int = GLOBAL.GetGameHeight();
+            if (_lastStageWidth != width || _lastStageHeight != height) {
+                _lastStageWidth = width;
+                _lastStageHeight = height;
+                _prepareAfter = now + PREPARATION_START_DELAY_MS;
+            }
+            if (_preparedPopup && !PreparationMatches(x, y)) {
+                ClearAreas();
+            }
+            if (now < _prepareAfter || frameInterval > 50 || GLOBAL._showMapWaiting || BASE._saving ||
+                    BASE._saveCounterA != BASE._saveCounterB || GLOBAL.Timestamp() - GLOBAL._afktimer.Get() > 60) {
+                return;
+            }
+            if (_preparedPopup && !_preparedPopup.prepared && now - _preparationStarted >= PREPARATION_LIFETIME_MS) {
+                ClearAreas();
+            }
+            if (!_preparedPopup) {
+                _preparedPlayer = GLOBAL.player;
+                _preparedYard = BASE._loadedBaseID;
+                _preparedHome = GLOBAL._mapHome.clone();
+                _preparationStarted = now;
+                _preparedDataAt = now;
+                PrefetchCellArea(x, y);
+                _preparedPopup = new MapRoomPopup(new Point(x, y), true);
+            }
+            else if (_preparedPopup.needsPreparation && now - _preparationStarted < PREPARATION_LIFETIME_MS) {
+                _preparedPopup.PrepareTiles(now + PREPARATION_FRAME_BUDGET_MS);
+                if (!_preparedPopup.needsPreparation) {
+                    _preparedDataAt = _preparationStarted;
+                }
+            }
+            else if (now - _preparedDataAt >= PREPARATION_REFRESH_MS) {
+                _preparationStarted = now;
+                _preparedPopup.RefreshPreparation(now);
+            }
+        }
+
+        private static function CanPrepare():Boolean {
+            return GAME._firstLoadComplete && UI_BOTTOM._mc && GLOBAL._flags && GLOBAL._mapHome &&
+                MapRoomManager.instance.isInMapRoom2 && GLOBAL._flags.maproom2 == 1 && GLOBAL._flags.discordOldEnough &&
+                GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && !_viewOnly && !BASE.isInfernoMainYardOrOutpost &&
+                !BASE._loading && !GLOBAL._catchup && !BASE._needCurrentCell && !WMATTACK._inProgress &&
+                !MONSTERBAITER._attacking && (!BASE.isMainYard || GLOBAL._bMap && GLOBAL._bMap._canFunction);
+        }
+
+        private static function PreparationMatches(x:int, y:int):Boolean {
+            return _preparedPopup && !_viewOnly && _preparedPlayer === GLOBAL.player && _preparedYard == BASE._loadedBaseID &&
+                _preparedHome.equals(GLOBAL._mapHome) && _preparedPopup.MatchesPreparation(x, y);
+        }
+
+        private static function PreparationExpired(now:int):Boolean {
+            return now - _preparedDataAt >= PREPARATION_LIFETIME_MS;
+        }
+
+        public static function get hasPreparedOpening():Boolean {
+            if (!_preparedPopup || !_preparedPopup.prepared || PreparationExpired(getTimer())) {
+                return false;
+            }
+            var current:IMapRoomCell = GLOBAL._currentCell;
+            var center:Point = current ? new Point(current.cellX, current.cellY) : (_homePoint || GLOBAL._mapHome);
+            return center && PreparationMatches(center.x, center.y);
         }
 
         public function ResizeHandler():void {

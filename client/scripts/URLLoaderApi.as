@@ -23,6 +23,7 @@ package {
         private var _onComplete:Function;
 
         private var _onError:Function;
+        private var _reportResponseErrors:Boolean;
 
         private var _baseUrl:String;
 
@@ -111,9 +112,11 @@ package {
        * @param {Array} keyValuePairs - an array of key-value pairs to send in the request.
        * @param {Function} onComplete - a callback function to be called on successful completion of the request.
        * @param {Function} onFail - a callback function to be called on failure of the request.
+       * @param {Boolean} reportResponseErrors - routes security and JSON response errors to onFail.
        * @return {void}
        */
-        public function load(baseUrl:String, keyValuePairs:Array = null, onComplete:Function = null, onFail:Function = null):void {
+        public function load(baseUrl:String, keyValuePairs:Array = null, onComplete:Function = null,
+                onFail:Function = null, reportResponseErrors:Boolean = false):void {
             var urlBuilder:URLRequest;
             var urlVariables:URLVariables;
             var authHeader:URLRequestHeader;
@@ -122,6 +125,7 @@ package {
             var token:* = LOGIN.token;
             this._onComplete = onComplete;
             this._onError = onFail;
+            this._reportResponseErrors = reportResponseErrors;
             this._baseUrl = baseUrl;
             this._url = baseUrl;
             urlBuilder = new URLRequest(baseUrl);
@@ -145,11 +149,14 @@ package {
             this._req.addEventListener(Event.COMPLETE, this.fireComplete);
             this._req.addEventListener(IOErrorEvent.IO_ERROR, this.loadError);
             this._req.addEventListener(HTTPStatusEvent.HTTP_STATUS, this.setStatus);
-            this._req.addEventListener(SecurityErrorEvent.SECURITY_ERROR, function(event:SecurityErrorEvent):* {
-                    GLOBAL.initError = "Failed to connect to the server.";
-                    GLOBAL.eventDispatcher.dispatchEvent(new Event("initError"));
-                    return;
-                });
+            this._req.addEventListener(SecurityErrorEvent.SECURITY_ERROR, this.loadSecurityError);
+        }
+
+        private function loadSecurityError(event:SecurityErrorEvent):void {
+            if (!this.ReportResponseError(event.text)) {
+                GLOBAL.initError = "Failed to connect to the server.";
+                GLOBAL.eventDispatcher.dispatchEvent(new Event("initError"));
+            }
         }
 
         private function setStatus(param1:HTTPStatusEvent):void {
@@ -238,6 +245,7 @@ package {
             this._req.removeEventListener(Event.COMPLETE, this.fireComplete);
             this._req.removeEventListener(IOErrorEvent.IO_ERROR, this.loadError);
             this._req.removeEventListener(HTTPStatusEvent.HTTP_STATUS, this.setStatus);
+            this._req.removeEventListener(SecurityErrorEvent.SECURITY_ERROR, this.loadSecurityError);
             this._req = null;
         }
 
@@ -245,15 +253,30 @@ package {
             if (this._onComplete === null) {
                 return;
             }
-            var decodedReqData:Object = JSON.parse(this._req.data);
-            if (Boolean(this._onComplete)) {
-                if (decodedReqData) {
-                    this._onComplete(decodedReqData);
-                }
-                else {
-                    print("no jdata?!" + decodedReqData, true);
-                }
+            var decodedReqData:Object;
+            try {
+                decodedReqData = JSON.parse(this._req.data);
             }
+            catch (error:Error) {
+                if (!this.ReportResponseError(error.message)) {
+                    throw error;
+                }
+                return;
+            }
+            if (decodedReqData) {
+                this._onComplete(decodedReqData);
+            }
+            else if (!this.ReportResponseError("Empty JSON response")) {
+                print("no jdata?!" + decodedReqData, true);
+            }
+        }
+
+        private function ReportResponseError(message:String):Boolean {
+            if (!this._reportResponseErrors || this._onError == null) {
+                return false;
+            }
+            this._onError(new IOErrorEvent(IOErrorEvent.IO_ERROR, false, false, message));
+            return true;
         }
     }
 }
