@@ -11,6 +11,7 @@ package com.monsters.maproom_advanced {
     import com.monsters.maproom_manager.IMapRoom;
     import com.monsters.maproom_manager.IMapRoomCell;
     import com.monsters.maproom_manager.MapRoomManager;
+    import com.monsters.player.Player;
     import com.monsters.ui.UI_BOTTOM;
     import flash.display.BitmapData;
     import flash.display.DisplayObjectContainer;
@@ -107,6 +108,21 @@ package com.monsters.maproom_advanced {
         private static var _activeAreaLoads:int;
         private static var _resourceSequence:uint;
         private static var _appliedResourceSequence:uint;
+
+        private static const PREPARATION_REFRESH_MS:int = 22000;
+        private static const PREPARATION_LIFETIME_MS:int = 30000;
+        private static const PREPARATION_FRAME_BUDGET_MS:int = 5;
+        private static const PREPARATION_START_DELAY_MS:int = 400;
+        private static var _preparedPopup:MapRoomPopup;
+        private static var _preparedPlayer:Player;
+        private static var _preparedYard:Number;
+        private static var _preparedHome:Point;
+        private static var _preparationStarted:int;
+        private static var _preparedDataAt:int;
+        private static var _lastPreparationFrame:int;
+        private static var _prepareAfter:int;
+        private static var _lastStageWidth:int;
+        private static var _lastStageHeight:int;
 
         internal static var _smokeBMD:BitmapData;
 
@@ -205,11 +221,29 @@ package com.monsters.maproom_advanced {
         }
 
         private static function ClearAreas():void {
+            var prepared:MapRoomPopup = TakePreparation();
             _zones = {};
             _areaRequests = {};
             _queuedAreaRequests.length = 0;
             _resourceCounter = 0;
             _saveErrors = 0;
+            if (prepared) {
+                prepared.Cleanup();
+            }
+        }
+
+        private static function TakePreparation():MapRoomPopup {
+            var prepared:MapRoomPopup = _preparedPopup;
+            _preparedPopup = null;
+            _preparedPlayer = null;
+            _preparedHome = null;
+            return prepared;
+        }
+
+        public static function DiscardPreparation():void {
+            if (_preparedPopup) {
+                ClearAreas();
+            }
         }
 
         internal static function JumpTo(param1:Point):void {
@@ -605,7 +639,7 @@ package com.monsters.maproom_advanced {
                 }
             }
             SendAreaRequests();
-            return current && (_open || BASE._needCurrentCell);
+            return current && (_open || _preparedPopup != null || BASE._needCurrentCell);
         }
 
         private static function AreaLoaded(request:MapAreaRequest, serverData:Object):void {
@@ -1152,8 +1186,7 @@ package com.monsters.maproom_advanced {
                 }
                 var currentCell:IMapRoomCell = GLOBAL._currentCell;
                 var center:Point = currentCell ? new Point(currentCell.cellX, currentCell.cellY) : _homePoint;
-                PrefetchCellArea(center.x, center.y, currentCell != null);
-                _mc = new MapRoomPopup(center);
+                _mc = OpenViewport(center, currentCell != null);
                 _mc.Setup();
                 BASE.Cleanup();
                 GLOBAL._layerUI.addChild(_mc);
@@ -1189,6 +1222,23 @@ package com.monsters.maproom_advanced {
             Tutorial.ShowIfNeeded();
         }
 
+        private static function OpenViewport(center:Point, refreshCenter:Boolean):MapRoomPopup {
+            if (!PreparationMatches(center.x, center.y)) {
+                DiscardPreparation();
+                PrefetchCellArea(center.x, center.y, refreshCenter);
+                return new MapRoomPopup(center);
+            }
+
+            var popup:MapRoomPopup = TakePreparation();
+            var expired:Boolean = PreparationExpired(getTimer());
+            if (expired) {
+                ClearAreas();
+            }
+            PrefetchCellArea(center.x, center.y, refreshCenter);
+            popup.ActivatePrepared(expired);
+            return popup;
+        }
+
         public function Hide():void {
             if (_open) {
                 SOUNDS.Play("close");
@@ -1207,8 +1257,12 @@ package com.monsters.maproom_advanced {
             return GetCell(param1, param2) as IMapRoomCell;
         }
 
-        public function LoadCell(param1:int, param2:int, param3:Boolean = false):void {
-            GetCell(param1, param2, param3);
+        public function LoadCell(cellX:int, cellY:int, force:Boolean = false):void {
+            if (BASE._needCurrentCell) {
+                // A yard switch starts its own read before the next fast tick.
+                DiscardPreparation();
+            }
+            GetCell(cellX, cellY, force);
         }
 
         public function CalculateCellId(param1:int, param2:int):int {
@@ -1233,6 +1287,83 @@ package com.monsters.maproom_advanced {
         }
 
         public function TickFast():void {
+            if (_open) {
+                return;
+            }
+            var now:int = getTimer();
+            var frameInterval:int = now - _lastPreparationFrame;
+            _lastPreparationFrame = now;
+            if (!CanPrepare()) {
+                DiscardPreparation();
+                _prepareAfter = now + PREPARATION_START_DELAY_MS;
+                return;
+            }
+
+            var current:IMapRoomCell = GLOBAL._currentCell;
+            var x:int = current ? current.cellX : GLOBAL._mapHome.x;
+            var y:int = current ? current.cellY : GLOBAL._mapHome.y;
+            var width:int = GLOBAL._ROOT.stage.stageWidth;
+            var height:int = GLOBAL.GetGameHeight();
+            if (_lastStageWidth != width || _lastStageHeight != height) {
+                _lastStageWidth = width;
+                _lastStageHeight = height;
+                _prepareAfter = now + PREPARATION_START_DELAY_MS;
+            }
+            if (_preparedPopup && !PreparationMatches(x, y)) {
+                ClearAreas();
+            }
+            if (now < _prepareAfter || frameInterval > 50 || GLOBAL._showMapWaiting || BASE._saving ||
+                    BASE._saveCounterA != BASE._saveCounterB || GLOBAL.Timestamp() - GLOBAL._afktimer.Get() > 60) {
+                return;
+            }
+            if (_preparedPopup && !_preparedPopup.prepared && now - _preparationStarted >= PREPARATION_LIFETIME_MS) {
+                ClearAreas();
+            }
+            if (!_preparedPopup) {
+                _preparedPlayer = GLOBAL.player;
+                _preparedYard = BASE._loadedBaseID;
+                _preparedHome = GLOBAL._mapHome.clone();
+                _preparationStarted = now;
+                _preparedDataAt = now;
+                PrefetchCellArea(x, y);
+                _preparedPopup = new MapRoomPopup(new Point(x, y), true);
+            }
+            else if (_preparedPopup.needsPreparation && now - _preparationStarted < PREPARATION_LIFETIME_MS) {
+                _preparedPopup.PrepareTiles(now + PREPARATION_FRAME_BUDGET_MS);
+                if (!_preparedPopup.needsPreparation) {
+                    _preparedDataAt = _preparationStarted;
+                }
+            }
+            else if (now - _preparedDataAt >= PREPARATION_REFRESH_MS) {
+                _preparationStarted = now;
+                _preparedPopup.RefreshPreparation(now);
+            }
+        }
+
+        private static function CanPrepare():Boolean {
+            return GAME._firstLoadComplete && UI_BOTTOM._mc && GLOBAL._flags && GLOBAL._mapHome &&
+                MapRoomManager.instance.isInMapRoom2 && GLOBAL._flags.maproom2 == 1 && GLOBAL._flags.discordOldEnough &&
+                GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && !_viewOnly && !BASE.isInfernoMainYardOrOutpost &&
+                !BASE._loading && !GLOBAL._catchup && !BASE._needCurrentCell && !WMATTACK._inProgress &&
+                !MONSTERBAITER._attacking && (!BASE.isMainYard || GLOBAL._bMap && GLOBAL._bMap._canFunction);
+        }
+
+        private static function PreparationMatches(x:int, y:int):Boolean {
+            return _preparedPopup && !_viewOnly && _preparedPlayer === GLOBAL.player && _preparedYard == BASE._loadedBaseID &&
+                _preparedHome.equals(GLOBAL._mapHome) && _preparedPopup.MatchesPreparation(x, y);
+        }
+
+        private static function PreparationExpired(now:int):Boolean {
+            return now - _preparedDataAt >= PREPARATION_LIFETIME_MS;
+        }
+
+        public static function get hasPreparedOpening():Boolean {
+            if (!_preparedPopup || !_preparedPopup.prepared || PreparationExpired(getTimer())) {
+                return false;
+            }
+            var current:IMapRoomCell = GLOBAL._currentCell;
+            var center:Point = current ? new Point(current.cellX, current.cellY) : (_homePoint || GLOBAL._mapHome);
+            return center && PreparationMatches(center.x, center.y);
         }
 
         public function ResizeHandler():void {

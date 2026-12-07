@@ -18,6 +18,7 @@ package {
     import com.monsters.maproom3.MapRoom3AssetCache;
     import com.monsters.maproom3.tiles.MapRoom3TileSetManager;
     import com.monsters.maproom_advanced.CellData;
+    import com.monsters.maproom_advanced.MapRoom;
     import com.monsters.maproom_manager.IMapRoomCell;
     import com.monsters.maproom_manager.MapRoomManager;
     import com.monsters.monsters.MonsterBase;
@@ -1181,6 +1182,11 @@ package {
                     BASE.LoadBase(null, 0, GLOBAL._currentCell.baseID, GLOBAL.e_BASE_MODE.BUILD, false, _loc10_);
                 }
             }
+        }
+
+        public static function TryOpenPreparedMap():Boolean {
+            return !isHalted && !_catchup && !_toggleYardWaiting && !_nextOutpostWaiting &&
+                MapRoom.hasPreparedOpening && TryOpenMap();
         }
 
         private static function TryOpenMap():Boolean {
