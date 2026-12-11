@@ -9,6 +9,7 @@ export interface EventDefinition {
   clientScored?: boolean;
   weekly?: boolean;
   countdownDays?: number;
+  storeOpenDays?: number;
 }
 
 export const EVENT_TIME_ZONE = "UTC";
@@ -92,6 +93,7 @@ export const EVENTS: Record<GameEvent, EventDefinition> = {
   [GameEvent.HELL_RAISERS]: {
     replayableId: 7,
     runDays: 4,
+    storeOpenDays: 2,
     enabled: true,
   },
   [GameEvent.HALLOWEEN]: {

@@ -44,7 +44,7 @@ const PERMANENT_YARD_TYPES = new Set<number>([EnumYardType.STRONGHOLD, EnumYardT
 
 /**
  * Gets the run of Hell-Raisers that is under way. Moloch yards only stand on the map while it runs,
- * not during its countdown.
+ * not during its countdown or while its store stays open after it.
  *
  * @param {number} now - The current time
  * @returns {ScheduledEvent | null} The run, or null when Hell-Raisers isn't running
@@ -52,9 +52,11 @@ const PERMANENT_YARD_TYPES = new Set<number>([EnumYardType.STRONGHOLD, EnumYardT
 export const getHellRaisersRun = (now = getCurrentDateTime()): ScheduledEvent | null => {
   const run = getActiveEvents(now).find((active) => active.event === GameEvent.HELL_RAISERS);
 
-  if (!run || now < run.start) return null;
+  if (!run) return null;
 
-  return run;
+  const isRunning = run.start <= now && now < run.end;
+
+  return isRunning ? run : null;
 };
 
 /**

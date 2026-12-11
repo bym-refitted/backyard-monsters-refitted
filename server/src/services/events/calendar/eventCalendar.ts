@@ -21,6 +21,7 @@ export interface ScheduledEvent {
   countdown: number;
   start: number;
   end: number;
+  storeClose: number;
 }
 
 export interface UpcomingEvent extends ScheduledEvent {
@@ -33,16 +34,18 @@ export interface UpcomingEvent extends ScheduledEvent {
  *
  * @param {GameEvent} event - The event
  * @param {number} start - When it starts
- * @returns {ScheduledEvent} The event, with its countdown and end
+ * @returns {ScheduledEvent} The event, with its countdown, end and store close
  */
 const toScheduledEvent = (event: GameEvent, start: number): ScheduledEvent => {
-  const { countdownDays = COUNTDOWN_DAYS, runDays } = EVENTS[event];
+  const { countdownDays = COUNTDOWN_DAYS, runDays, storeOpenDays = 0 } = EVENTS[event];
+  const end = start + runDays * SECONDS_PER_DAY;
 
   return {
     event,
     countdown: start - countdownDays * SECONDS_PER_DAY,
     start,
-    end: start + runDays * SECONDS_PER_DAY,
+    end,
+    storeClose: end + storeOpenDays * SECONDS_PER_DAY,
   };
 };
 
@@ -139,12 +142,12 @@ export const getScheduledEvent = (event: GameEvent, now = getCurrentDateTime()):
 
   const schedule = getEventSchedule(now);
 
-  return schedule.find((scheduled) => scheduled.event === event && scheduled.end > now) ?? null;
+  return schedule.find((scheduled) => scheduled.event === event && scheduled.storeClose > now) ?? null;
 };
 
 /**
- * Lists the events players can currently see: counting down or running. An event
- * stops showing as soon as its run ends.
+ * Lists the events players can currently see: counting down, running, or ended with their store still open. An
+ * event without a store stops showing as soon as its run ends.
  *
  * @param {number} now - The current time
  * @returns {ScheduledEvent[]} The active events
@@ -158,7 +161,7 @@ export const getActiveEvents = (now = getCurrentDateTime()): ScheduledEvent[] =>
     if (!scheduled) continue;
 
     const isAnnounced = scheduled.countdown <= now;
-    const isOver = now >= scheduled.end;
+    const isOver = now >= scheduled.storeClose;
 
     if (isAnnounced && !isOver) active.push(scheduled);
   }
