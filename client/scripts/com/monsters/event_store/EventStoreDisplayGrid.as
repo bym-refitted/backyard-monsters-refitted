@@ -116,7 +116,11 @@ package com.monsters.event_store {
                 _loc1_++;
             }
             this.m_ScrollSpacer.width = 1;
-            this.m_ScrollSpacer.height = this.m_ScrollContents.height + Y_BUFFER;
+            // this.m_ScrollSpacer.height = this.m_ScrollContents.height + Y_BUFFER;
+            this.m_ScrollSpacer.height = 1;
+            var prizesHeight:Number = this.m_ScrollContents.height;
+            var doPrizesFit:Boolean = prizesHeight <= this.m_ScrollMask.height;
+            this.m_ScrollSpacer.height = doPrizesFit ? prizesHeight : prizesHeight + Y_BUFFER;
             this.m_ScrollBar.checkResize();
         }
 
