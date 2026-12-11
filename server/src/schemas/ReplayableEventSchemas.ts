@@ -13,3 +13,10 @@ export const EventIdSchema = z.object({
 export const UpdateEventScoreSchema = EventIdSchema.extend({
   delta: z.coerce.number().int().positive(),
 });
+
+/**
+ * Schema for buying a prize in an event's store, which names the prize by the id the client's store knows it by.
+ */
+export const BuyEventPrizeSchema = EventIdSchema.extend({
+  prizeid: z.string().min(1),
+});

@@ -1,7 +1,15 @@
 package com.monsters.event_store {
     import com.monsters.display.ImageCache;
+    import com.monsters.replayableEvents.ReplayableEvent;
     import com.monsters.replayableEvents.ReplayableEventHandler;
+    import com.monsters.replayableEvents.attackDefend.brukkargWar.rewards.SpurtzCannonReward1;
+    import com.monsters.replayableEvents.attackDefend.brukkargWar.rewards.SpurtzCannonReward2;
+    import com.monsters.replayableEvents.attackDefend.brukkargWar.rewards.SpurtzCannonReward3;
+    import com.monsters.replayableEvents.attackDefend.brukkargWar.rewards.SpurtzCannonRewards;
+    import com.monsters.replayableEvents.looting.wotc.rewards.KorathReward;
+    import com.monsters.replayableEvents.looting.wotc.rewards.KorathRewards;
     import com.monsters.rewarding.RewardHandler;
+    import com.monsters.rewarding.RewardLibrary;
     import config.singletonlock.SingletonLock;
     import flash.display.Bitmap;
     import flash.display.BitmapData;
@@ -51,7 +59,12 @@ package com.monsters.event_store {
             descriptionText.htmlText = KEYS.Get(this.m_PrizeBeingDisplayed.descriptionKey);
             experienceDisplay.xpBalanceText.htmlText = KEYS.Get("event_store_xp_balance", {"v1": _loc2_});
             xpCostText.htmlText = KEYS.Get("event_store_cost", {"v1": this.m_PrizeBeingDisplayed.xpCost});
-            if (this.m_PrizeBeingDisplayed.lockIcon.visible) {
+
+            if (this.m_PrizeBeingDisplayed.isOwned) {
+                purchaseButton.Setup(KEYS.Get("event_store_prize_purchased"));
+                purchaseButton.Enabled = false;
+            }
+            else if (this.m_PrizeBeingDisplayed.lockIcon.visible) {
                 purchaseButton.Setup(KEYS.Get("event_store_prize_locked"));
                 purchaseButton.Enabled = false;
             }
@@ -90,19 +103,55 @@ package com.monsters.event_store {
         }
 
         private function OnPurchaseClicked(param1:MouseEvent):void {
-            if (this.m_PrizeBeingDisplayed == null) {
+            if (this.m_PrizeBeingDisplayed == null)
+                return;
+
+            var activeEvent:ReplayableEvent = ReplayableEventHandler.activeEvent;
+
+            if (!activeEvent)
+                return;
+
+            purchaseButton.Enabled = false;
+            ReplayableEventHandler.callServerMethod("buyeventprize", [["eventid", activeEvent.eventID], ["prizeid", this.m_PrizeBeingDisplayed.id]], this.onPrizeBought);
+        }
+
+        /**
+         * Applies a prize the server sold: the new XP balance and the reward it granted, then refreshes the store.
+         */
+        private function onPrizeBought(response:Object):void {
+            if (!response || response.error) {
+                GLOBAL.Message(response && response.error ? String(response.error) : KEYS.Get("event_store_purchase"));
+                this.Hide();
                 return;
             }
-            if (this.m_PrizeBeingDisplayed.correspondingReward == null) {
+
+            ReplayableEventHandler.eventXP = uint(response.xpbalance);
+            this.applyBoughtReward(response.reward);
+            EventStorePopup.instance.refreshPrizes();
+            this.Hide();
+        }
+
+        /**
+         * Applies a reward the server granted, the way the events that grant it do: Korath's level and the Spurtz
+         * Cannon tier through their own sync (a tier replaces the one before), anything else as a plain reward.
+         */
+        private function applyBoughtReward(reward:Object):void {
+            if (!reward || !reward.id)
                 return;
-            }
-            if (ReplayableEventHandler.eventXP < this.m_PrizeBeingDisplayed.xpCost) {
-                return;
-            }
-            ReplayableEventHandler.eventXP -= this.m_PrizeBeingDisplayed.xpCost;
-            RewardHandler.instance.addAndApplyReward(this.m_PrizeBeingDisplayed.correspondingReward);
-            if (this.m_PrizeBeingDisplayed.correspondingRewardValue) {
-                this.m_PrizeBeingDisplayed.correspondingReward.value = this.m_PrizeBeingDisplayed.correspondingRewardValue;
+
+            switch (String(reward.id)) {
+                case KorathReward.k_REWARD_ID:
+                    KorathRewards.sync(int(reward.value));
+                    break;
+
+                case SpurtzCannonReward1.ID:
+                case SpurtzCannonReward2.ID:
+                case SpurtzCannonReward3.ID:
+                    SpurtzCannonRewards.sync(String(reward.id));
+                    break;
+
+                default:
+                    RewardHandler.instance.addAndApplyReward(RewardLibrary.getRewardByID(String(reward.id)));
             }
         }
     }

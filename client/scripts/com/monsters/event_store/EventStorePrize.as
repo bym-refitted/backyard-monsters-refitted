@@ -28,6 +28,8 @@ package com.monsters.event_store {
 
         private var m_XPCost:uint;
 
+        private var m_IsOwned:Boolean = false;
+
         private var m_Image:Bitmap;
 
         public function EventStorePrize(param1:Object) {
@@ -57,6 +59,10 @@ package com.monsters.event_store {
                 xpBarBlue.visible = false;
                 xpBarGreen.visible = false;
                 xpBarYellow.visible = true;
+            }
+            if (param1.hasOwnProperty("owned")) {
+                this.showServerState(Boolean(param1.owned), Boolean(param1.locked));
+                return;
             }
             var _loc3_:String = String(param1.correspondingRewardId);
             this.m_CorrespondingRewardValue = param1.correspondingRewardValue;
@@ -98,6 +104,31 @@ package com.monsters.event_store {
             lockIcon.visible = false;
             tickIcon.visible = false;
             ImageCache.GetImageWithCallBack(this.m_ImageURL, this.OnImageLoaded);
+        }
+
+        /**
+         * Shows whether the prize is owned or locked as the server says. The server knows what the client's rewards
+         * can't show (a Spurtz Cannon tier is owned once a higher one is, as each replaces the one before), and this
+         * build's catalog has Korath's levels off by one, so its own checks would mark Breath of Fire as bought.
+         */
+        private function showServerState(isOwned:Boolean, isLocked:Boolean):void {
+            this.m_IsOwned = isOwned;
+            tickIcon.visible = isOwned;
+            lockIcon.visible = !isOwned && isLocked;
+
+            if (isOwned) {
+                xpBarBlue.visible = true;
+                xpBarGreen.visible = false;
+                xpBarYellow.visible = false;
+                xpText.htmlText = KEYS.Get("event_store_prize_purchased");
+            }
+
+            ImageCache.GetImageWithCallBack(lockIcon.visible ? this.m_LockedImageURL : this.m_ImageURL, this.OnImageLoaded);
+        }
+
+        /** Whether the player already owns the prize. */
+        internal function get isOwned():Boolean {
+            return this.m_IsOwned;
         }
 
         internal function get id():String {

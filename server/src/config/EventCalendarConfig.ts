@@ -31,7 +31,7 @@ export const EVENT_START_OVERRIDES: Record<GameEvent, number> = {
   [GameEvent.CREATURE_CARNAGE]: 0,
   [GameEvent.MONSTER_BLITZKRIEG]: 0,
   [GameEvent.KING_OF_THE_HILL]: 0,
-  [GameEvent.HELL_RAISERS]: 1796540393,
+  [GameEvent.HELL_RAISERS]: 1796997009,
   [GameEvent.HALLOWEEN]: 0,
 };
 

@@ -74,15 +74,14 @@ package com.monsters.replayableEvents.attacking.hellRaisers {
         }
 
         /**
-         * Shows the server's score as the player's XP: the event HUD and the event store read
-         * ReplayableEventHandler.eventXP, which nothing else sets. Until the store spends XP (Phase 4), the XP balance
-         * is the score.
+         * Shows the player's XP balance (XP earned less XP spent in the event store) as the server reports it: the
+         * event HUD and the event store read ReplayableEventHandler.eventXP, which nothing else sets.
          */
         override protected function setScoreFromServer(param1:Object):void {
             super.setScoreFromServer(param1);
 
-            if (_score >= 0)
-                ReplayableEventHandler.eventXP = _score;
+            if (param1 && param1.hasOwnProperty("xpbalance"))
+                ReplayableEventHandler.eventXP = uint(param1.xpbalance);
         }
 
         /** Whether the yard loaded is a Moloch yard, scouted or attacked; set by prepareYardLoad. */

@@ -339,6 +339,11 @@ package com.monsters.replayableEvents {
             return this._imageURL;
         }
 
+        /** The event's id, as the server's event routes take it (`eventid`). */
+        public function get eventID():uint {
+            return _id;
+        }
+
         internal function get id():uint {
             return this._id;
         }

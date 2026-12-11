@@ -91,6 +91,8 @@ import { openHalloweenPumpkin } from "./controllers/events/halloween.js";
 import {
   copyReplayableEventBase,
   getReplayableEventScore,
+  getReplayableEventStore,
+  buyReplayableEventPrize,
   loadEventBases,
   updateReplayableEventScore,
 } from "./controllers/events/replayableEvent.js";
@@ -254,6 +256,8 @@ router.get("/api/:apiVersion/events/schedule", publicReadLimiter("event-schedule
 router.post("/api/:apiVersion/bm/event/loadbases", apiVersion, verifyUserAuth, logRequest, loadEventBases);
 router.post("/api/:apiVersion/bm/event/updatescore", apiVersion, verifyUserAuth, logRequest, updateReplayableEventScore);
 router.post("/api/:apiVersion/bm/event/geteventscore", apiVersion, verifyUserAuth, logRequest, getReplayableEventScore);
+router.post("/api/:apiVersion/bm/event/geteventstore", apiVersion, verifyUserAuth, logRequest, getReplayableEventStore);
+router.post("/api/:apiVersion/bm/event/buyeventprize", apiVersion, verifyUserAuth, logRequest, buyReplayableEventPrize);
 
 /**  ────────────────────────────────────────────────
 * 📦 Events - Wild Monster Invasion

@@ -2,12 +2,15 @@ import { EVENTS } from "../../config/EventCalendarConfig.js";
 import { Event } from "../../database/models/event.model.js";
 import { User } from "../../database/models/user.model.js";
 import { Status } from "../../enums/StatusCodes.js";
-import { EventIdSchema, UpdateEventScoreSchema } from "../../schemas/ReplayableEventSchemas.js";
+import { BuyEventPrizeSchema, EventIdSchema, UpdateEventScoreSchema } from "../../schemas/ReplayableEventSchemas.js";
+import { GameEvent } from "../../enums/GameEvent.js";
+import { buyEventPrize, getEventStore } from "../../services/events/hellRaisers/eventStore.js";
 import { getActiveReplayableEvent } from "../../services/events/calendar/eventCalendar.js";
 import { getEventRewardFields } from "../../services/events/replayable/eventRewards.js";
 import { addEventScore, getEventScore } from "../../services/events/replayable/eventScore.js";
 import { copyEventBase, getEventBases } from "../../services/events/replayable/eventBases.js";
 import { postgres } from "../../server.js";
+import { eventPrizeErr } from "../../errors/errors.js";
 import type { KoaController } from "../../utils/KoaController.js";
 
 /**
@@ -31,7 +34,7 @@ export const getReplayableEventScore: KoaController = async (ctx) => {
   const score = await getEventScore(user.userid, scheduled);
 
   await postgres.em.populate(user, ["save"]);
-  const rewardFields = await getEventRewardFields(user.save!, scheduled.event, score);
+  const rewardFields = await getEventRewardFields(user.save!, scheduled, score);
 
   ctx.status = Status.OK;
   ctx.body = { error: 0, score, ...rewardFields };
@@ -63,7 +66,7 @@ export const updateReplayableEventScore: KoaController = async (ctx) => {
   const score = await addEventScore(user.userid, scheduled, delta);
 
   await postgres.em.populate(user, ["save"]);
-  const rewardFields = await getEventRewardFields(user.save!, scheduled.event, score);
+  const rewardFields = await getEventRewardFields(user.save!, scheduled, score);
 
   ctx.status = Status.OK;
   ctx.body = { error: 0, score, ...rewardFields };
@@ -124,4 +127,49 @@ export const copyReplayableEventBase: KoaController = async (ctx) => {
 
   ctx.status = Status.OK;
   ctx.body = { error: 0, baseid };
+};
+
+/**
+ * Returns an active event's store: its prizes, with their prices and whether each is owned or locked, and the
+ * player's XP balance. Only Hell-Raisers has a store; any other event gets an empty one.
+ *
+ * @param {Context} ctx - Koa context.
+ */
+export const getReplayableEventStore: KoaController = async (ctx) => {
+  const user: User = ctx.authUser;
+  const { eventid } = EventIdSchema.parse(ctx.request.body);
+
+  const scheduled = getActiveReplayableEvent(eventid);
+
+  if (scheduled?.event !== GameEvent.HELL_RAISERS) {
+    ctx.status = Status.OK;
+    ctx.body = { error: 0, xpbalance: 0, items: [] };
+    return;
+  }
+
+  await postgres.em.populate(user, ["save"]);
+
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, ...(await getEventStore(user, scheduled)) };
+};
+
+/**
+ * Buys a prize in an active event's store, spending the player's XP and granting its reward on the server. Returns
+ * the new XP balance and the reward granted, for the client to apply.
+ *
+ * @param {Context} ctx - Koa context.
+ * @throws An event prize error when the prize can't be bought
+ */
+export const buyReplayableEventPrize: KoaController = async (ctx) => {
+  const user: User = ctx.authUser;
+  const { eventid, prizeid } = BuyEventPrizeSchema.parse(ctx.request.body);
+
+  const scheduled = getActiveReplayableEvent(eventid);
+
+  if (scheduled?.event !== GameEvent.HELL_RAISERS) throw eventPrizeErr();
+
+  await postgres.em.populate(user, ["save"]);
+
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, ...(await buyEventPrize(user, scheduled, prizeid)) };
 };

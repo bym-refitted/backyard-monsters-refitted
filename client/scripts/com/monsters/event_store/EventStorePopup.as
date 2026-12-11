@@ -113,6 +113,17 @@ package com.monsters.event_store {
             this.SelectTab(this.m_TabButtons[param1]);
         }
 
+        /** Shows the player's XP balance, as the server last reported it. */
+        internal function showXPBalance():void {
+            experienceDisplay.xpBalanceText.htmlText = KEYS.Get("event_store_xp_balance", {"v1": ReplayableEventHandler.eventXP});
+        }
+
+        /** Reloads the prizes and balance from the server, after a purchase. */
+        internal function refreshPrizes():void {
+            this.showXPBalance();
+            this.m_EventStoreDisplayGrid.Populate();
+        }
+
         private function OnTitleImageLoaded(param1:String, param2:BitmapData):void {
             this.m_TitleImage.bitmapData = param2;
             this.m_TitleImage.x = -(this.m_TitleImage.width * 0.5);

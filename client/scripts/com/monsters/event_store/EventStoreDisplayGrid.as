@@ -1,5 +1,7 @@
 package com.monsters.event_store {
     import com.monsters.display.ScrollSetV;
+    import com.monsters.replayableEvents.ReplayableEvent;
+    import com.monsters.replayableEvents.ReplayableEventHandler;
     import flash.display.Sprite;
 
     public class EventStoreDisplayGrid extends Sprite {
@@ -46,63 +48,42 @@ package com.monsters.event_store {
         }
 
         internal function Populate():void {
-            var _loc1_:Array = null;
-            if (this.m_AvailablePrizes == null) {
-                _loc1_ = [ {
-                            "id": "prize_rezghul",
-                            "xpcost": 999
-                        }, {
-                            "id": "prize_gold_totem",
-                            "xpcost": 9999
-                        }, {
-                            "id": "prize_black_totem",
-                            "xpcost": 999
-                        }, {
-                            "id": "prize_spurtz_cannon_1",
-                            "xpcost": 9999
-                        }, {
-                            "id": "prize_spurtz_cannon_2",
-                            "xpcost": 999
-                        }, {
-                            "id": "prize_spurtz_cannon_bd",
-                            "xpcost": 9999
-                        }, {
-                            "id": "prize_unlock_vorg",
-                            "xpcost": 999
-                        }, {
-                            "id": "prize_unlock_slimeattikus",
-                            "xpcost": 9999
-                        }, {
-                            "id": "prize_korath",
-                            "xpcost": 999
-                        }, {
-                            "id": "prize_korath_ability_1",
-                            "xpcost": 9999
-                        }, {
-                            "id": "prize_korath_ability_2",
-                            "xpcost": 999
-                        }];
-                this.OnAvailableItemsLoaded(_loc1_);
-            }
-            else {
-                this._Populate();
-            }
+            var activeEvent:ReplayableEvent = ReplayableEventHandler.activeEvent;
+
+            if (!activeEvent)
+                return;
+
+            ReplayableEventHandler.callServerMethod("geteventstore", [["eventid", activeEvent.eventID]], this.onStoreLoaded);
         }
 
-        private function OnAvailableItemsLoaded(param1:Array):void {
-            var _loc4_:Object = null;
-            var _loc5_:Object = null;
-            this.m_AvailablePrizes = new Array();
-            var _loc2_:uint = param1.length;
-            var _loc3_:uint = 0;
-            while (_loc3_ < _loc2_) {
-                _loc4_ = param1[_loc3_];
-                if ((_loc5_ = EventStorePrizeData.FindEventStorePrizeData(_loc4_.id)) != null) {
-                    _loc5_.xpcost = _loc4_.xpcost;
-                    this.m_AvailablePrizes.push(_loc5_);
-                }
-                _loc3_++;
+        /**
+         * Shows the store the server sent: the player's XP balance and its prizes.
+         */
+        private function onStoreLoaded(response:Object):void {
+            if (!response || response.error || !(response.items is Array))
+                return;
+
+            ReplayableEventHandler.eventXP = uint(response.xpbalance);
+            EventStorePopup.instance.showXPBalance();
+            this.Clear();
+            this.OnAvailableItemsLoaded(response.items as Array);
+        }
+
+        private function OnAvailableItemsLoaded(storeItems:Array):void {
+            this.m_AvailablePrizes = [];
+
+            for each (var storeItem:Object in storeItems) {
+                var prizeData:Object = EventStorePrizeData.FindEventStorePrizeData(storeItem.id);
+
+                if (!prizeData)
+                    continue;
+
+                prizeData.xpcost = storeItem.xpcost;
+                prizeData.owned = storeItem.owned;
+                prizeData.locked = storeItem.locked;
+                this.m_AvailablePrizes.push(prizeData);
             }
+
             this._Populate();
         }
 

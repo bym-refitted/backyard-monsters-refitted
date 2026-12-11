@@ -137,6 +137,14 @@ export const permissionErr = () =>
     isClientFriendly: true,
   });
 
+export const eventPrizeErr = () =>
+  new ClientSafeError({
+    message: "This prize can't be bought right now.",
+    status: Status.FORBIDDEN,
+    data: {},
+    isClientFriendly: true,
+  });
+
 export const mailboxErr = () =>
   new ClientSafeError({
     message: "Mailbox failed with an error.",
