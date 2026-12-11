@@ -17,7 +17,8 @@ package com.monsters.replayableEvents.attacking.hellRaisers {
 
     public class HellRaisers extends ReplayableEvent {
 
-        public static const k_eventPage:String = "http://www.kixeye.com/hell-raisers";
+        // public static const k_eventPage:String = "http://www.kixeye.com/hell-raisers";
+        public static const k_eventPage:String = "https://backyardmonsters.fandom.com/wiki/Hell-Raisers";
 
         private static const k_hellRaisersTribeID:uint = uint("derp");
 
