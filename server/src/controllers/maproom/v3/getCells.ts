@@ -23,7 +23,7 @@ import { getAllianceRoster } from "../../../services/alliance/allianceData.js";
 import { findRelationships } from "../../../services/alliance/relationships.js";
 import { BaseType } from "../../../enums/Base.js";
 import { devConfig } from "../../../config/GameConfig.js";
-import { getHellRaisersRun, getMolochYardsInArea, isMolochBaseId } from "../../../services/events/hellRaisers/hellRaiserYards.js";
+import { getHellRaisersRun, getMolochYardsInArea, getHellRaisersYardStatesInArea } from "../../../services/events/hellRaisers/hellRaiserYards.js";
 import { molochYardCell } from "./cells/molochYardCell.js";
 
 /**
@@ -167,13 +167,12 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     );
 
     const dbCellsByCoord = new Map<string, (typeof dbCells)[number]>();
-    const molochRows = new Map<string, (typeof dbCells)[number]>();
 
     const respawnCutoff = new Date(Date.now() - TRIBE_REGEN_TIME);
 
     let hasExpiredCells = false;
 
-    // Lazy-delete destroyed outposts and Moloch yards past their respawn time,
+    // Lazy-delete destroyed outposts past their respawn time,
     // so Phase 5 repopulates those positions from generated data. 
     for (const cell of dbCells) {
       if (cell.destroyed_at && cell.destroyed_at <= respawnCutoff) {
@@ -181,11 +180,6 @@ export const getMapRoomCells: KoaController = async (ctx) => {
 
         postgres.em.remove(cell);
         hasExpiredCells = true;
-        continue;
-      }
-
-      if (isMolochBaseId(worldid, cell.baseid)) {
-        molochRows.set(cell.baseid, cell);
         continue;
       }
 
@@ -255,7 +249,9 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     // =========================================================================
     const cellsToReturn = new Map<string, CellData>();
     const hellRaisersRun = getHellRaisersRun();
+    
     const molochYards = hellRaisersRun ? getMolochYardsInArea(worldid, hellRaisersRun, bounds) : null;
+    const molochStates = hellRaisersRun ? await getHellRaisersYardStatesInArea(worldid, hellRaisersRun, bounds) : null;
 
     for (const [key, { x, y }] of coords) {
       if (cellsToReturn.has(key)) continue;
@@ -295,13 +291,13 @@ export const getMapRoomCells: KoaController = async (ctx) => {
       const isMolochCell = !cell.uid && (!cell.base_type || cell.base_type === EnumYardType.EMPTY || cell.base_type === EnumYardType.OUTPOST);
 
       const molochYard = isMolochCell ? molochYards?.get(cellKey(x, y)) : undefined;
-      const molochRow = molochYard ? molochRows.get(molochYard.baseid) : undefined;
+      const molochState = molochYard ? molochStates?.get(cellKey(x, y)) : undefined;
 
       // A destroyed Moloch yard vanishes until it respawns, as a destroyed tribe outpost does
-      if (molochRow?.destroyed_at) {
-        cell = new WorldMapCell(undefined, x, y, molochRow.terrainHeight);
+      if (molochState?.destroyed_at) {
+        cell = new WorldMapCell(undefined, x, y, cell.terrainHeight);
       } else if (molochYard) {
-        cellsToReturn.set(key, molochYardCell(molochYard, molochRow));
+        cellsToReturn.set(key, molochYardCell(molochYard, molochState));
         continue;
       }
 
