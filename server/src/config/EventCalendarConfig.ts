@@ -92,7 +92,7 @@ export const EVENTS: Record<GameEvent, EventDefinition> = {
   [GameEvent.HELL_RAISERS]: {
     replayableId: 7,
     runDays: 4,
-    enabled: false,
+    enabled: true,
   },
   [GameEvent.HALLOWEEN]: {
     runDays: 1,
