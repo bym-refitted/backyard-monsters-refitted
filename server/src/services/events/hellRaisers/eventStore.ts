@@ -11,6 +11,7 @@ import type { RewardsData } from "../../../types/RewardData.js";
 import type { ScheduledEvent } from "../calendar/eventCalendar.js";
 import { getHeldKorathLevel } from "../monsterMadness/korathRewards.js";
 import { getHeldRank, withoutSpurtzRewards } from "../replayable/spurtzRewards.js";
+import { findEventProgress } from "../replayable/eventScore.js";
 
 type Rewards = RewardsData | null | undefined;
 
@@ -54,25 +55,13 @@ const isLocked = (rewards: Rewards, prize: HellRaisersPrize) => {
 };
 
 /**
- * Gets a player's XP balance in a run: the XP earned (the run's score) less what they've spent in the store.
+ * Gets a player's XP balance in a run of Hell-Raisers: the XP earned (the run's score) less what they've spent in
+ * the store.
  *
- * @param {Event | null} progress - The player's row for the run
+ * @param {Event | null} progress - The player's row for the run, or null when they haven't earned any XP yet
  * @returns {number} The balance
  */
-const getBalance = (progress: Event | null) => progress ? Math.max(0, progress.score - progress.xp_spent) : 0;
-
-/**
- * Gets a player's XP balance in a run of Hell-Raisers.
- *
- * @param {number} userid - The player
- * @param {ScheduledEvent} run - The run
- * @returns {Promise<number>} The balance
- */
-export const getXpBalance = async (userid: number, run: ScheduledEvent) => {
-  const progress = await postgres.em.findOne(Event, { userid, event: run.event, start_time: run.start });
-
-  return getBalance(progress);
-};
+export const getXpBalance = (progress: Event | null) => progress ? Math.max(0, progress.score - progress.xp_spent) : 0;
 
 /**
  * Lists the Hell-Raisers store's prizes for a player, with their prices and whether each is owned or locked, as the
@@ -92,7 +81,9 @@ export const getEventStore = async (user: User, run: ScheduledEvent) => {
     locked: isLocked(rewards, prize),
   }));
 
-  return { xpbalance: await getXpBalance(user.userid, run), items };
+  const progress = await findEventProgress(user.userid, run);
+
+  return { xpbalance: getXpBalance(progress), items };
 };
 
 /**
@@ -134,7 +125,7 @@ export const buyEventPrize = async (user: User, run: ScheduledEvent, prizeId: st
     const progress = await em.findOne(Event, key, { lockMode: LockMode.PESSIMISTIC_WRITE });
     const save = await em.findOneOrFail(Save, { basesaveid: user.save!.basesaveid });
 
-    const canBuy = !isOwned(save.rewards, prize) && !isLocked(save.rewards, prize) && getBalance(progress) >= prize.xpCost;
+    const canBuy = !isOwned(save.rewards, prize) && !isLocked(save.rewards, prize) && getXpBalance(progress) >= prize.xpCost;
     
     if (!progress || !canBuy) throw eventPrizeErr();
 
@@ -143,7 +134,7 @@ export const buyEventPrize = async (user: User, run: ScheduledEvent, prizeId: st
     
     em.persist([progress, save]);
 
-    const xpbalance = getBalance(progress);
+    const xpbalance = getXpBalance(progress);
     const reward = save.rewards[prize.reward];
 
     return { xpbalance, reward };

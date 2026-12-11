@@ -7,7 +7,7 @@ import { GameEvent } from "../../enums/GameEvent.js";
 import { buyEventPrize, getEventStore } from "../../services/events/hellRaisers/eventStore.js";
 import { getActiveReplayableEvent } from "../../services/events/calendar/eventCalendar.js";
 import { getEventRewardFields } from "../../services/events/replayable/eventRewards.js";
-import { addEventScore, getEventScore } from "../../services/events/replayable/eventScore.js";
+import { addEventScore, findEventProgress } from "../../services/events/replayable/eventScore.js";
 import { copyEventBase, getEventBases } from "../../services/events/replayable/eventBases.js";
 import { postgres } from "../../server.js";
 import { eventPrizeErr } from "../../errors/errors.js";
@@ -31,10 +31,11 @@ export const getReplayableEventScore: KoaController = async (ctx) => {
     return;
   }
 
-  const score = await getEventScore(user.userid, scheduled);
+  const progress = await findEventProgress(user.userid, scheduled);
+  const score = progress?.score ?? 0;
 
   await postgres.em.populate(user, ["save"]);
-  const rewardFields = await getEventRewardFields(user.save!, scheduled, score);
+  const rewardFields = await getEventRewardFields(user.save!, scheduled, score, progress);
 
   ctx.status = Status.OK;
   ctx.body = { error: 0, score, ...rewardFields };
@@ -63,10 +64,11 @@ export const updateReplayableEventScore: KoaController = async (ctx) => {
     return;
   }
 
-  const score = await addEventScore(user.userid, scheduled, delta);
+  const progress = await addEventScore(user.userid, scheduled, delta);
+  const score = progress?.score;
 
   await postgres.em.populate(user, ["save"]);
-  const rewardFields = await getEventRewardFields(user.save!, scheduled, score);
+  const rewardFields = await getEventRewardFields(user.save!, scheduled, score, progress ?? null);
 
   ctx.status = Status.OK;
   ctx.body = { error: 0, score, ...rewardFields };

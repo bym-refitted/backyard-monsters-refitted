@@ -1,3 +1,4 @@
+import { Event } from "../../../database/models/event.model.js";
 import { Save } from "../../../database/models/save.model.js";
 import { GameEvent } from "../../../enums/GameEvent.js";
 import { settleKorathReward } from "../monsterMadness/korathRewards.js";
@@ -14,9 +15,10 @@ import type { ScheduledEvent } from "../calendar/eventCalendar.js";
  * @param {Save} save - The player's main yard
  * @param {ScheduledEvent} scheduled - The run the score belongs to
  * @param {number | undefined} score - The player's score, or undefined when it was not accepted
+ * @param {Event | null} progress - The player's row for the run, or null when they haven't scored yet
  * @returns {Promise<Record<string, unknown>>} The fields to add to the response
  */
-export const getEventRewardFields = async (save: Save, scheduled: ScheduledEvent, score: number | undefined) => {
+export const getEventRewardFields = async (save: Save, scheduled: ScheduledEvent, score: number | undefined, progress: Event | null) => {
   if (score === undefined) return {};
 
   switch (scheduled.event) {
@@ -27,7 +29,7 @@ export const getEventRewardFields = async (save: Save, scheduled: ScheduledEvent
       return { korathreward: await settleKorathReward(save, score) };
 
     case GameEvent.HELL_RAISERS:
-      return { xpbalance: await getXpBalance(save.saveuserid, scheduled) };
+      return { xpbalance: getXpBalance(progress) };
 
     default:
       return {};
