@@ -28,6 +28,10 @@ package com.monsters.replayableEvents.attacking.hellRaisers.messages {
             showsOverlay = false;
         }
 
+        override public function get areRequirementsMet():Boolean {
+            return HellRaisers.isMessageDue(this);
+        }
+
         override protected function onButtonClick():void {
             POPUPS.Next();
             this._buttonAction();

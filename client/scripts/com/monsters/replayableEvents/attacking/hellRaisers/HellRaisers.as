@@ -10,6 +10,7 @@ package com.monsters.replayableEvents.attacking.hellRaisers {
     import com.monsters.replayableEvents.Maproom3EventHUD;
     import com.monsters.replayableEvents.ReplayableEvent;
     import com.monsters.replayableEvents.ReplayableEventHandler;
+    import com.monsters.replayableEvents.attacking.hellRaisers.messages.HellRaisersEndMessage;
     import com.monsters.replayableEvents.attacking.hellRaisers.messages.HellRaisersPromoMessage;
     import com.monsters.replayableEvents.attacking.hellRaisers.messages.HellRaisersStartMessage;
     import com.monsters.replayableEvents.attacking.hellRaisers.popups.HellRaisersBattleSummary;
@@ -35,7 +36,8 @@ package com.monsters.replayableEvents.attacking.hellRaisers {
             // _titleImage = "events/hellraisers/hellraisers_title.png";
             _eventStoreTitleImage = "events/hellraisers/hellraisers_event_store_title.png";
             // _imageURL = "events/hellraisers/hellraisers_reward.png";
-            _messages = Vector.<Message>([new HellRaisersPromoMessage("hellraiserspop1"), new HellRaisersPromoMessage("hellraiserspop2"), new HellRaisersPromoMessage("hellraiserspop3"), new HellRaisersStartMessage(), new KeywordMessage("hellraisersend", null, null, false)]);
+            // _messages = Vector.<Message>([new HellRaisersPromoMessage("hellraiserspop1"), new HellRaisersPromoMessage("hellraiserspop2"), new HellRaisersPromoMessage("hellraiserspop3"), new HellRaisersStartMessage(), new KeywordMessage("hellraisersend", null, null, false)]);
+            _messages = Vector.<Message>([new HellRaisersPromoMessage("hellraiserspop1"), new HellRaisersPromoMessage("hellraiserspop2"), new HellRaisersPromoMessage("hellraiserspop3"), new HellRaisersStartMessage(), new HellRaisersEndMessage()]);
             super();
             _originalStartDate = 0;
             _duration = _DEFAULT_EVENT_DURATION;
@@ -104,6 +106,21 @@ package com.monsters.replayableEvents.attacking.hellRaisers {
             s_isInMolochYard = MapRoomManager.instance.isInMapRoom3 && isScoutOrAttack && baseType == EnumYardType.INFERNO_YARD;
 
             return s_isInMolochYard ? EnumYardType.EMPTY : baseType;
+        }
+
+        /**
+         * Checks whether one of the event's front-page messages is the one for now: the promo for how long is left
+         * before the start (more than 3 days, more than 1 day, under 1 day), the start message while it runs, or the
+         * end message once it's over, as getCurrentMessage picks them. The front page shows the first message it
+         * hasn't shown before, so without this the messages followed each other one per session, whatever the date.
+         *
+         * @param message One of the event's messages
+         * @return Whether it is due
+         */
+        public static function isMessageDue(message:Message):Boolean {
+            var hellRaisers:HellRaisers = ReplayableEventHandler.activeEvent as HellRaisers;
+
+            return Boolean(hellRaisers) && hellRaisers.getCurrentMessage() == message;
         }
 
         /**
