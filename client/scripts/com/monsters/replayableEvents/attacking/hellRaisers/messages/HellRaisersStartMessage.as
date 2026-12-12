@@ -4,7 +4,7 @@ package com.monsters.replayableEvents.attacking.hellRaisers.messages {
     public class HellRaisersStartMessage extends KeywordMessage {
 
         public function HellRaisersStartMessage() {
-            super("hellraisersstart", "btn_info");
+            super("hellraisersstart", "btn_info", null, false);
         }
 
         override protected function onButtonClick():void {

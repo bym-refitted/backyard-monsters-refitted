@@ -25,6 +25,7 @@ package com.monsters.replayableEvents.attacking.hellRaisers.messages {
                 this._buttonAction = this.RSVP;
             }
             super(KeywordMessage.PREFIX + _loc2_ + "_title", KeywordMessage.PREFIX + _loc2_, KeywordMessage.PREFIX + param1 + ".jpg", _buttonCopy);
+            showsOverlay = false;
         }
 
         override protected function onButtonClick():void {
