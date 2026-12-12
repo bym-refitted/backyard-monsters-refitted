@@ -41,7 +41,7 @@ package com.monsters.event_store {
                     "description_key": "prize_description_spurtz_cannon_2",
                     "image": "event_store/prize_spurtz_cannon_2.png",
                     "locked_image": "event_store/prize_spurtz_cannon_2_locked.png",
-                    "preview_image": "event_store/prize_spurtz_cannon_2.png",
+                    "preview_image": "event_store/prize_spurtz_cannon_2_preview.png",
                     "xpcost": 9999,
                     "correspondingRewardId": "spurtzCannonReward2",
                     "requiredReward": "spurtzCannonReward"
