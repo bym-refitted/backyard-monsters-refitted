@@ -7,7 +7,7 @@ package com.monsters.event_store {
                     "description_key": "prize_description_rezghul",
                     "image": "event_store/prize_rezghul.png",
                     "locked_image": "event_store/prize_rezghul_locked.png",
-                    "preview_image": "event_store/prize_rezghul.png",
+                    "preview_image": "event_store/prize_rezghul_preview.png",
                     "xpcost": 9999,
                     "correspondingRewardId": "unlockRezghul"
                 }, {
@@ -32,7 +32,7 @@ package com.monsters.event_store {
                     "description_key": "prize_description_spurtz_cannon_1",
                     "image": "event_store/prize_spurtz_cannon_1.png",
                     "locked_image": "event_store/prize_spurtz_cannon_1_locked.png",
-                    "preview_image": "event_store/prize_spurtz_cannon_1.png",
+                    "preview_image": "event_store/prize_spurtz_cannon_1_preview.png",
                     "xpcost": 9999,
                     "correspondingRewardId": "spurtzCannonReward"
                 }, {
@@ -51,7 +51,7 @@ package com.monsters.event_store {
                     "description_key": "prize_description_spurtz_cannon_bd",
                     "image": "event_store/prize_spurtz_cannon_bd.png",
                     "locked_image": "event_store/prize_spurtz_cannon_bd_locked.png",
-                    "preview_image": "event_store/prize_spurtz_cannon_bd.png",
+                    "preview_image": "event_store/prize_spurtz_cannon_bd_preview.png",
                     "xpcost": 9999,
                     "correspondingRewardId": "spurtzCannonReward3",
                     "requiredReward": "spurtzCannonReward2"
@@ -61,7 +61,7 @@ package com.monsters.event_store {
                     "description_key": "prize_description_unlock_vorg",
                     "image": "event_store/prize_unlock_vorg.png",
                     "locked_image": "event_store/prize_unlock_vorg_locked.png",
-                    "preview_image": "event_store/prize_unlock_vorg.png",
+                    "preview_image": "event_store/prize_unlock_vorg_preview.png",
                     "xpcost": 9999,
                     "correspondingRewardId": "unlockVorg"
                 }, {
@@ -70,7 +70,7 @@ package com.monsters.event_store {
                     "description_key": "prize_description_unlock_slimeattikus",
                     "image": "event_store/prize_unlock_slimeattikus.png",
                     "locked_image": "event_store/prize_unlock_slimeattikus_locked.png",
-                    "preview_image": "event_store/prize_unlock_slimeattikus.png",
+                    "preview_image": "event_store/prize_unlock_slimeattikus_preview.png",
                     "xpcost": 9999,
                     "correspondingRewardId": "unlockSlimeattikus"
                 }, {
@@ -79,7 +79,7 @@ package com.monsters.event_store {
                     "description_key": "prize_description_korath",
                     "image": "event_store/prize_korath.png",
                     "locked_image": "event_store/prize_korath_locked.png",
-                    "preview_image": "event_store/prize_korath.png",
+                    "preview_image": "event_store/prize_korath_preview.png",
                     "xpcost": 9999,
                     "correspondingRewardId": "KorathReward",
                     "correspondingRewardValue": 0
@@ -89,7 +89,7 @@ package com.monsters.event_store {
                     "description_key": "prize_description_korath_ability_1",
                     "image": "event_store/prize_korath_ability_1.png",
                     "locked_image": "event_store/prize_korath_ability_1_locked.png",
-                    "preview_image": "event_store/prize_korath_ability_1.png",
+                    "preview_image": "event_store/prize_korath_ability_1_preview.png",
                     "xpcost": 9999,
                     "correspondingRewardId": "KorathReward",
                     "correspondingRewardValue": 1,

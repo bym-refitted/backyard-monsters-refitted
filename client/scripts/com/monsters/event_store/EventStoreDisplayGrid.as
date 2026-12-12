@@ -2,6 +2,8 @@ package com.monsters.event_store {
     import com.monsters.display.ScrollSetV;
     import com.monsters.replayableEvents.ReplayableEvent;
     import com.monsters.replayableEvents.ReplayableEventHandler;
+    import com.monsters.rewarding.RewardLibrary;
+    import com.monsters.rewarding.rewards.UnblockUnlockMonsterAward;
     import flash.display.Sprite;
 
     public class EventStoreDisplayGrid extends Sprite {
@@ -79,12 +81,31 @@ package com.monsters.event_store {
                     continue;
 
                 prizeData.xpcost = storeItem.xpcost;
-                prizeData.owned = storeItem.owned;
+                prizeData.owned = storeItem.owned || isMonsterUnlockedInLocker(prizeData.correspondingRewardId);
                 prizeData.locked = storeItem.locked;
                 this.m_AvailablePrizes.push(prizeData);
             }
 
             this._Populate();
+        }
+
+        /**
+         * Checks whether a prize that unlocks a monster has nothing left to give, because the player has already
+         * unlocked that monster in the Monster Locker. Town Hall 5 only un-hides Vorg and Slimeattikus, so a player
+         * who then unlocked them there holds neither event reward but has no use for the prize.
+         *
+         * @param rewardId The reward the prize grants
+         * @return Whether the prize's monster is already unlocked
+         */
+        private static function isMonsterUnlockedInLocker(rewardId:String):Boolean {
+            var monsterReward:UnblockUnlockMonsterAward = RewardLibrary.getRewardByID(rewardId) as UnblockUnlockMonsterAward;
+
+            if (!monsterReward || !CREATURELOCKER._lockerData)
+                return false;
+
+            var lockerEntry:Object = CREATURELOCKER._lockerData[monsterReward.monsterID];
+
+            return Boolean(lockerEntry) && lockerEntry.t == 2;
         }
 
         private function _Populate():void {
