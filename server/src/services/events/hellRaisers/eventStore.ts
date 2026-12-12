@@ -79,6 +79,7 @@ export const getEventStore = async (user: User, run: ScheduledEvent) => {
     xpcost: prize.xpCost,
     owned: isOwned(rewards, prize),
     locked: isLocked(rewards, prize),
+    requires: prize.requires,
   }));
 
   const progress = await findEventProgress(user.userid, run);

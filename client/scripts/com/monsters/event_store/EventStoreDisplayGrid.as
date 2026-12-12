@@ -83,6 +83,7 @@ package com.monsters.event_store {
                 prizeData.xpcost = storeItem.xpcost;
                 prizeData.owned = storeItem.owned || isMonsterUnlockedInLocker(prizeData.correspondingRewardId);
                 prizeData.locked = storeItem.locked;
+                prizeData.requires = storeItem.requires;
                 this.m_AvailablePrizes.push(prizeData);
             }
 

@@ -6,9 +6,21 @@ package com.monsters.event_store {
     import com.monsters.rewarding.RewardLibrary;
     import flash.display.Bitmap;
     import flash.display.BitmapData;
+    import flash.display.Shape;
     import flash.events.MouseEvent;
+    import flash.geom.ColorTransform;
+    import flash.geom.Matrix;
+    import flash.geom.Rectangle;
 
     public class EventStorePrize extends EventStoreDisplayItem {
+
+        private static const k_XP_BAR_BASE_TINT:ColorTransform = new ColorTransform(223 / 251, 116 / 185, 1);
+
+        private static const k_LOCKED_LABEL_SHORTEN_ABOVE:int = 12;
+
+        private static const k_LOCKED_LABEL_KEEP:int = 15;
+
+        private var m_XPBarBase:Bitmap;
 
         private var m_Id:String;
 
@@ -47,21 +59,9 @@ package com.monsters.event_store {
             nameText.htmlText = KEYS.Get(this.m_NameKey);
             imageHolder.addChild(this.m_Image);
             addEventListener(MouseEvent.CLICK, this.OnClicked, false, 0, true);
-            var _loc2_:uint = ReplayableEventHandler.eventXP;
-            if (_loc2_ < this.m_XPCost) {
-                xpText.htmlText = _loc2_ + "/" + this.m_XPCost;
-                xpBarBlue.visible = false;
-                xpBarGreen.visible = true;
-                xpBarYellow.visible = false;
-            }
-            else {
-                xpText.htmlText = KEYS.Get("event_store_prize_unlocked");
-                xpBarBlue.visible = false;
-                xpBarGreen.visible = false;
-                xpBarYellow.visible = true;
-            }
+            this.showXPProgress(ReplayableEventHandler.eventXP);
             if (param1.hasOwnProperty("owned")) {
-                this.showServerState(Boolean(param1.owned), Boolean(param1.locked));
+                this.showServerState(Boolean(param1.owned), Boolean(param1.locked), param1.requires);
                 return;
             }
             var _loc3_:String = String(param1.correspondingRewardId);
@@ -111,19 +111,76 @@ package com.monsters.event_store {
          * can't show (a Spurtz Cannon tier is owned once a higher one is, as each replaces the one before), and this
          * build's catalog has Korath's levels off by one, so its own checks would mark Breath of Fire as bought.
          */
-        private function showServerState(isOwned:Boolean, isLocked:Boolean):void {
+        private function showServerState(isOwned:Boolean, isLocked:Boolean, requiredPrizeId:String):void {
             this.m_IsOwned = isOwned;
             tickIcon.visible = isOwned;
             lockIcon.visible = !isOwned && isLocked;
 
             if (isOwned) {
+                this.m_XPBarBase.visible = false;
                 xpBarBlue.visible = true;
                 xpBarGreen.visible = false;
                 xpBarYellow.visible = false;
                 xpText.htmlText = KEYS.Get("event_store_prize_purchased");
             }
+            else if (isLocked) {
+                this.showLockedBar(requiredPrizeId);
+            }
 
             ImageCache.GetImageWithCallBack(lockIcon.visible ? this.m_LockedImageURL : this.m_ImageURL, this.OnImageLoaded);
+        }
+
+        /**
+         * Draws the bar as the live event did: the price over a dark orange bar, with the light orange bar showing from
+         * the left for the share of the price the player's XP covers.
+         *
+         * @param xpBalance The player's XP balance
+         */
+        private function showXPProgress(xpBalance:uint):void {
+            var barBounds:Rectangle = xpBarYellow.getBounds(xpBarYellow);
+            var baseData:BitmapData = new BitmapData(Math.ceil(barBounds.width), Math.ceil(barBounds.height), true, 0);
+
+            baseData.draw(xpBarYellow, new Matrix(1, 0, 0, 1, -barBounds.x, -barBounds.y), k_XP_BAR_BASE_TINT);
+            this.m_XPBarBase = new Bitmap(baseData);
+            this.m_XPBarBase.x = xpBarYellow.x + barBounds.x;
+            this.m_XPBarBase.y = xpBarYellow.y + barBounds.y;
+            addChildAt(this.m_XPBarBase, getChildIndex(xpBarYellow));
+
+            var share:Number = this.m_XPCost > 0 ? Math.min(1, xpBalance / this.m_XPCost) : 1;
+            var fillMask:Shape = new Shape();
+
+            fillMask.graphics.beginFill(0);
+            fillMask.graphics.drawRect(this.m_XPBarBase.x, this.m_XPBarBase.y, barBounds.width * share, barBounds.height);
+            fillMask.graphics.endFill();
+            addChild(fillMask);
+            xpBarYellow.mask = fillMask;
+
+            xpBarYellow.visible = true;
+            xpBarGreen.visible = false;
+            xpBarBlue.visible = false;
+            xpText.htmlText = String(this.m_XPCost);
+        }
+
+        /**
+         * Draws the bar of a prize the player can't buy yet as the live event did: grey, naming the prize it needs.
+         * Names are cut as in footage of the event, which adds "..." after the first 15 characters of any name longer
+         * than 12, even one that isn't cut ("Spurtz Cannon...", "Spurtz Cannon x...", "Korath's Breath...").
+         *
+         * @param requiredPrizeId The id of the prize it needs
+         */
+        private function showLockedBar(requiredPrizeId:String):void {
+            this.m_XPBarBase.visible = false;
+            xpBarYellow.visible = false;
+            xpBarGreen.visible = false;
+            xpBarBlue.visible = false;
+
+            var requiredPrize:Object = requiredPrizeId ? EventStorePrizeData.FindEventStorePrizeData(requiredPrizeId) : null;
+            var label:String = requiredPrize ? KEYS.Get(requiredPrize.name_key) : KEYS.Get("event_store_prize_locked");
+
+            if (label.length > k_LOCKED_LABEL_SHORTEN_ABOVE)
+                label = label.substr(0, k_LOCKED_LABEL_KEEP) + "...";
+
+            xpText.htmlText = label;
         }
 
         /** Whether the player already owns the prize. */
