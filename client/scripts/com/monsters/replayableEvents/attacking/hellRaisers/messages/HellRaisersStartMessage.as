@@ -1,6 +1,8 @@
 package com.monsters.replayableEvents.attacking.hellRaisers.messages {
     import com.monsters.frontPage.messages.KeywordMessage;
     import com.monsters.replayableEvents.attacking.hellRaisers.HellRaisers;
+    import flash.net.URLRequest;
+    import flash.net.navigateToURL;
 
     public class HellRaisersStartMessage extends KeywordMessage {
 
@@ -14,7 +16,8 @@ package com.monsters.replayableEvents.attacking.hellRaisers.messages {
 
         override protected function onButtonClick():void {
             POPUPS.Next();
-            GLOBAL.Message(">Show Event Details Page");
+            // GLOBAL.Message(">Show Event Details Page");
+            navigateToURL(new URLRequest(HellRaisers.k_eventPage));
         }
     }
 }
