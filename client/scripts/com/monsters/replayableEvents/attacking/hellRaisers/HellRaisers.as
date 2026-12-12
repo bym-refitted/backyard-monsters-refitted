@@ -32,9 +32,9 @@ package com.monsters.replayableEvents.attacking.hellRaisers {
             _priority = 0;
             _id = 7;
             _buttonCopy = KEYS.Get("btn_info");
-            _titleImage = "events/hellraisers/hellraisers_title.png";
+            // _titleImage = "events/hellraisers/hellraisers_title.png";
             _eventStoreTitleImage = "events/hellraisers/hellraisers_event_store_title.png";
-            _imageURL = "events/hellraisers/hellraisers_reward.png";
+            // _imageURL = "events/hellraisers/hellraisers_reward.png";
             _messages = Vector.<Message>([new HellRaisersPromoMessage("hellraiserspop1"), new HellRaisersPromoMessage("hellraiserspop2"), new HellRaisersPromoMessage("hellraiserspop3"), new HellRaisersStartMessage(), new KeywordMessage("hellraisersend")]);
             super();
             _originalStartDate = 0;
