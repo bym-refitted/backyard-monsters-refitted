@@ -18,6 +18,10 @@ package com.monsters.rewarding.rewards {
             CREATURELOCKER._creatures[this._monsterID].blocked = false;
         }
 
+        public function get monsterID():String {
+            return this._monsterID;
+        }
+
         override public function reset():void {
             CREATURELOCKER._creatures[this._monsterID].blocked = true;
         }

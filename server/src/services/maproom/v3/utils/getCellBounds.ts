@@ -1,6 +1,6 @@
 export type Coord = Readonly<{ x: number; y: number }>;
 
-interface Bounds {
+export interface Bounds {
   minX: number;
   maxX: number;
   minY: number;

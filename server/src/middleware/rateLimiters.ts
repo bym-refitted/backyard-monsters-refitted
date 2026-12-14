@@ -32,19 +32,24 @@ export const getAreaLimiter = RateLimit.middleware({
 });
 
 /**
- * Rate limit for the unauthenticated public read routes (worlds, leaderboards).
- * Both are Redis cached, so this bounds cache misses rather than the cached
- * path. Keyed by IP because there is no account to key on.
+ * Rate limit for an unauthenticated public read route (worlds, leaderboards, event schedule) -
+ * 30 requests per minute per IP. Each route gets its own prefix, and so its own bucket, so
+ * browsing the leaderboards can't rate limit the event schedule. These routes are cached or
+ * cheap, so this bounds abuse rather than load. Keyed by IP because there is no account to key on.
+ *
+ * @param {string} prefixKey - The route's prefix, which scopes its counters.
+ * @returns {Koa.Middleware} The limiter for that route.
  */
-export const publicReadLimiter = RateLimit.middleware({
-  interval: { min: 1 },
-  max: 30,
-  prefixKey: "public-read",
-  handler: async (ctx: Context) => {
-    ctx.status = Status.TOO_MANY_REQUESTS;
-    ctx.body = { error: "Too many requests. Please try again shortly." };
-  },
-});
+export const publicReadLimiter = (prefixKey: string) =>
+  RateLimit.middleware({
+    interval: { min: 1 },
+    max: 30,
+    prefixKey,
+    handler: async (ctx: Context) => {
+      ctx.status = Status.TOO_MANY_REQUESTS;
+      ctx.body = { error: "Too many requests. Please try again shortly." };
+    },
+  });
 
 /**
  * Rate limit for client debug logging - 120 requests per minute per IP.

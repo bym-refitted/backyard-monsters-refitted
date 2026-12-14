@@ -6,6 +6,8 @@ export enum Reward {
   VORG = "unblockVorg",
   SLIMEATTIKUS = "unblockSlimeattikus",
   REZGHUL = "unlockRezghul",
+  UNLOCK_VORG = "unlockVorg",
+  UNLOCK_SLIMEATTIKUS = "unlockSlimeattikus",
   KORATH = "KorathReward",
   KRALLEN = "krallenReward",
   KRALLEN_BUFF = "krallenBuffReward",

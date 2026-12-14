@@ -21,6 +21,12 @@ export interface ScheduledEvent {
   countdown: number;
   start: number;
   end: number;
+  storeClose: number;
+}
+
+export interface UpcomingEvent extends ScheduledEvent {
+  enabled: boolean;
+  weekly: boolean;
 }
 
 /**
@@ -28,16 +34,18 @@ export interface ScheduledEvent {
  *
  * @param {GameEvent} event - The event
  * @param {number} start - When it starts
- * @returns {ScheduledEvent} The event, with its countdown and end
+ * @returns {ScheduledEvent} The event, with its countdown, end and store close
  */
 const toScheduledEvent = (event: GameEvent, start: number): ScheduledEvent => {
-  const { countdownDays = COUNTDOWN_DAYS, runDays } = EVENTS[event];
+  const { countdownDays = COUNTDOWN_DAYS, runDays, storeOpenDays = 0 } = EVENTS[event];
+  const end = start + runDays * SECONDS_PER_DAY;
 
   return {
     event,
     countdown: start - countdownDays * SECONDS_PER_DAY,
     start,
-    end: start + runDays * SECONDS_PER_DAY,
+    end,
+    storeClose: end + storeOpenDays * SECONDS_PER_DAY,
   };
 };
 
@@ -134,12 +142,12 @@ export const getScheduledEvent = (event: GameEvent, now = getCurrentDateTime()):
 
   const schedule = getEventSchedule(now);
 
-  return schedule.find((scheduled) => scheduled.event === event && scheduled.end > now) ?? null;
+  return schedule.find((scheduled) => scheduled.event === event && scheduled.storeClose > now) ?? null;
 };
 
 /**
- * Lists the events players can currently see: counting down or running. An event
- * stops showing as soon as its run ends.
+ * Lists the events players can currently see: counting down, running, or ended with their store still open. An
+ * event without a store stops showing as soon as its run ends.
  *
  * @param {number} now - The current time
  * @returns {ScheduledEvent[]} The active events
@@ -153,7 +161,7 @@ export const getActiveEvents = (now = getCurrentDateTime()): ScheduledEvent[] =>
     if (!scheduled) continue;
 
     const isAnnounced = scheduled.countdown <= now;
-    const isOver = now >= scheduled.end;
+    const isOver = now >= scheduled.storeClose;
 
     if (isAnnounced && !isOver) active.push(scheduled);
   }
@@ -172,4 +180,35 @@ export const getActiveReplayableEvent = (replayableId: number, now = getCurrentD
   const activeEvents = getActiveEvents(now);
 
   return activeEvents.find(({ event }) => EVENTS[event].replayableId === replayableId) ?? null;
+};
+
+/**
+ * Lists every event that has not ended yet, for showing players the schedule: forced events, the
+ * current round of each weekly event, and the calendar from now to one full cycle ahead. Disabled
+ * events are kept, marked as such, so the schedule can show them as coming soon. While any event
+ * is forced, the calendar is left out, as the game hides it too.
+ *
+ * @param {number} now - The current time
+ * @returns {UpcomingEvent[]} The events, in start order
+ */
+export const getUpcomingEvents = (now = getCurrentDateTime()): UpcomingEvent[] => {
+  const events = Object.values(GameEvent);
+
+  const toUpcoming = (scheduled: ScheduledEvent, enabled = EVENTS[scheduled.event].enabled): UpcomingEvent => ({
+    ...scheduled,
+    enabled,
+    weekly: Boolean(EVENTS[scheduled.event].weekly),
+  });
+
+  const forced = events
+    .filter((event) => getEventOverride(event) > 0)
+    .map((event) => toUpcoming(toScheduledEvent(event, getEventOverride(event)), true));
+
+  const weekly = events
+    .filter((event) => EVENTS[event].weekly && !getEventOverride(event))
+    .map((event) => toUpcoming(getWeeklyRound(event, now)));
+
+  const calendar = hasForcedEvent() ? [] : getEventSchedule(now).map((scheduled) => toUpcoming(scheduled));
+
+  return [...forced, ...weekly, ...calendar].filter(({ end }) => end > now).toSorted((a, b) => a.start - b.start);
 };

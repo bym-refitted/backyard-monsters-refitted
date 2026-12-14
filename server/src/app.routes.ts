@@ -86,10 +86,13 @@ import { removeFriend } from "./controllers/friends/removeFriend.js";
 import { sendGift } from "./controllers/gifts/sendGift.js";
 
 import { wildMonsterInvasion } from "./controllers/events/wildMonsterInvasion.js";
+import { eventSchedule } from "./controllers/events/eventSchedule.js";
 import { openHalloweenPumpkin } from "./controllers/events/halloween.js";
 import {
   copyReplayableEventBase,
   getReplayableEventScore,
+  getReplayableEventStore,
+  buyReplayableEventPrize,
   loadEventBases,
   updateReplayableEventScore,
 } from "./controllers/events/replayableEvent.js";
@@ -206,8 +209,8 @@ router.post("/api/:apiVersion/bm/yardplanner/savetemplate", apiVersion, verifyUs
 /**  ────────────────────────────────────────────────
 * 📦 Leaderboards & Attack Logs
 * ──────────────────────────────────────────────── */
-router.get("/api/:apiVersion/worlds", publicReadLimiter, getAvailableWorlds);
-router.get("/api/:apiVersion/leaderboards", publicReadLimiter, getLeaderboards);
+router.get("/api/:apiVersion/worlds", publicReadLimiter("worlds"), getAvailableWorlds);
+router.get("/api/:apiVersion/leaderboards", publicReadLimiter("leaderboards"), getLeaderboards);
 router.get("/api/:apiVersion/attacklogs", verifyUserAuth, getAttackLogs);
 
 /**  ────────────────────────────────────────────────
@@ -243,11 +246,18 @@ router.post("/alliance/promotemember", verifyUserAuth, logRequest, promoteMember
 router.post("/alliance/changerelationship", verifyUserAuth, logRequest, changeRelationship);
 
 /**  ────────────────────────────────────────────────
+* 📦 Events - Schedule
+* ──────────────────────────────────────────────── */
+router.get("/api/:apiVersion/events/schedule", publicReadLimiter("event-schedule"), eventSchedule);
+
+/**  ────────────────────────────────────────────────
 * 📦 Events - Replayable
 * ──────────────────────────────────────────────── */
 router.post("/api/:apiVersion/bm/event/loadbases", apiVersion, verifyUserAuth, logRequest, loadEventBases);
 router.post("/api/:apiVersion/bm/event/updatescore", apiVersion, verifyUserAuth, logRequest, updateReplayableEventScore);
 router.post("/api/:apiVersion/bm/event/geteventscore", apiVersion, verifyUserAuth, logRequest, getReplayableEventScore);
+router.post("/api/:apiVersion/bm/event/geteventstore", apiVersion, verifyUserAuth, logRequest, getReplayableEventStore);
+router.post("/api/:apiVersion/bm/event/buyeventprize", apiVersion, verifyUserAuth, logRequest, buyReplayableEventPrize);
 
 /**  ────────────────────────────────────────────────
 * 📦 Events - Wild Monster Invasion

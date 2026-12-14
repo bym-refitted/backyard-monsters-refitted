@@ -12,7 +12,7 @@ type Rewards = RewardsData | null | undefined;
  * @param {Rewards} rewards - The player's rewards
  * @returns {number} 1 for Korath, 2 for Breath of Fire, 3 for Fists of Doom, or 0 for none
  */
-const getHeldKorathLevel = (rewards: Rewards) => rewards?.[Reward.KORATH]?.value ?? 0;
+export const getHeldKorathLevel = (rewards: Rewards) => rewards?.[Reward.KORATH]?.value ?? 0;
 
 /**
  * Gives a player the Korath level their Monster Madness score has earned. A level is never lowered, so a player who

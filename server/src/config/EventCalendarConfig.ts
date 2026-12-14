@@ -9,6 +9,7 @@ export interface EventDefinition {
   clientScored?: boolean;
   weekly?: boolean;
   countdownDays?: number;
+  storeOpenDays?: number;
 }
 
 export const EVENT_TIME_ZONE = "UTC";
@@ -31,7 +32,7 @@ export const EVENT_START_OVERRIDES: Record<GameEvent, number> = {
   [GameEvent.CREATURE_CARNAGE]: 0,
   [GameEvent.MONSTER_BLITZKRIEG]: 0,
   [GameEvent.KING_OF_THE_HILL]: 0,
-  [GameEvent.HELL_RAISERS]: 0,
+  [GameEvent.HELL_RAISERS]: 1797271200,
   [GameEvent.HALLOWEEN]: 0,
 };
 
@@ -55,7 +56,7 @@ export const EVENTS: Record<GameEvent, EventDefinition> = {
     replayableId: 6,
     maxScore: 160_125_000,
     runDays: 4,
-    enabled: false,
+    enabled: true,
   },
   [GameEvent.BRUKKARG_WAR]: {
     replayableId: 5,
@@ -92,7 +93,8 @@ export const EVENTS: Record<GameEvent, EventDefinition> = {
   [GameEvent.HELL_RAISERS]: {
     replayableId: 7,
     runDays: 4,
-    enabled: false,
+    storeOpenDays: 2,
+    enabled: true,
   },
   [GameEvent.HALLOWEEN]: {
     runDays: 1,

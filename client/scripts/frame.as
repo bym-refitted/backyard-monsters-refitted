@@ -55,7 +55,9 @@ package {
             if (_loc3_) {
                 this._buttonHelp = new Bitmap(new frame_button_help(0, 0));
             }
-            if (BASE.isInfernoMainYardOrOutpost) {
+            // if (BASE.isInfernoMainYardOrOutpost) {
+            // Popups in a Hell-Raisers Moloch yard take the Inferno frame too
+            if (BASE.isInfernoBuiltYard) {
                 this._bottomLeft = new Bitmap(new frame3_bottom_left(0, 0));
                 this._bottomRight = new Bitmap(new frame3_bottom_right(0, 0));
                 this._topLeft = new Bitmap(new frame3_top_left(0, 0));
@@ -188,7 +190,8 @@ package {
         }
 
         public function resize():void {
-            if (BASE.isInfernoMainYardOrOutpost) {
+            // if (BASE.isInfernoMainYardOrOutpost) {
+            if (BASE.isInfernoBuiltYard) {
                 this._topLeft.x = x - 31;
                 this._topLeft.y = y - 18;
                 this._topRight.x = x + width - 80;

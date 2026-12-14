@@ -5,19 +5,16 @@ import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import type { ScheduledEvent } from "../calendar/eventCalendar.js";
 
 /**
- * Gets a player's score in a scheduled event.
+ * Finds a player's row for a scheduled event, which holds their score (and, in Hell-Raisers, the XP they've spent).
  *
  * @param {number} userid - The player
  * @param {ScheduledEvent} scheduled - The scheduled event
- * @returns {Promise<number>} The score, or 0 when the player has not scored yet
+ * @returns {Promise<Event | null>} The row, or null when the player has not scored yet
  */
-export const getEventScore = async (userid: number, scheduled: ScheduledEvent): Promise<number> => {
+export const findEventProgress = async (userid: number, scheduled: ScheduledEvent) => {
   const { event, start } = scheduled;
-  const progress = await postgres.em.findOne(Event, { userid, event, start_time: start });
 
-  if (!progress) return 0;
-
-  return progress.score;
+  return postgres.em.findOne(Event, { userid, event, start_time: start });
 };
 
 /**
@@ -27,7 +24,7 @@ export const getEventScore = async (userid: number, scheduled: ScheduledEvent): 
  * @param {number} userid - The player
  * @param {ScheduledEvent} scheduled - The scheduled event
  * @param {number} delta - The points gained
- * @returns {Promise<number | undefined>} The new score, or undefined when the points were not accepted
+ * @returns {Promise<Event | undefined>} The player's row with the new score, or undefined when the points were not accepted
  */
 export const addEventScore = async (userid: number, scheduled: ScheduledEvent, delta: number) => {
   const { event, start, end } = scheduled;
@@ -52,5 +49,5 @@ export const addEventScore = async (userid: number, scheduled: ScheduledEvent, d
   progress.score = score;
   await postgres.em.persist(progress).flush();
 
-  return score;
+  return progress;
 };

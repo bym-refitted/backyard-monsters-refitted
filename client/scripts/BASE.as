@@ -38,6 +38,7 @@ package {
     import com.monsters.radio.RADIO;
     import com.monsters.rendering.RasterData;
     import com.monsters.replayableEvents.ReplayableEventHandler;
+    import com.monsters.replayableEvents.attacking.hellRaisers.HellRaisers;
     import com.monsters.replayableEvents.attacking.monsterMadness.MonsterMadness;
     import com.monsters.rewarding.RewardHandler;
     import com.monsters.halloween.HalloweenEvent;
@@ -517,6 +518,7 @@ package {
                     GLOBAL.ErrorMessage("BASE.LoadBase impossible fling");
                     return false;
                 }
+                baseType = HellRaisers.prepareYardLoad(baseMode, baseType);
                 _loadBase = [url, userId, baseId, baseMode, baseType, cellId];
                 if (!MapRoomManager.instance.isInMapRoom2or3 && (baseMode == GLOBAL.e_BASE_MODE.ATTACK || baseMode == GLOBAL.e_BASE_MODE.WMATTACK || baseMode == GLOBAL.e_BASE_MODE.IATTACK || baseMode == GLOBAL.e_BASE_MODE.IWMATTACK)) {
                     PLEASEWAIT.Show(KEYS.Get("msg_preparing"));
@@ -668,7 +670,8 @@ package {
             if (url) {
                 new URLLoaderApi().load(url + "load", requestData, handleBaseLoadSuccessful, handleBaseLoadError);
             }
-            else if (isInfernoMainYardOrOutpost || isEventBaseId(_baseID) && GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK) {
+            // Hell-Raisers Moloch yards go to the Inferno route like event bases, where the server keeps their saves
+            else if (isInfernoMainYardOrOutpost || isEventBaseId(_baseID) && GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || HellRaisers.isInMolochYard()) {
                 new URLLoaderApi().load(GLOBAL._infBaseURL + "load", requestData, handleBaseLoadSuccessful, handleBaseLoadError);
             }
             else {
@@ -1277,8 +1280,12 @@ package {
                             POPUPS.Push(popupMC);
                         }
                     }
-                    _ownerName = GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW ? String(TRIBES.TribeForBaseID(_wmID).name) : String(serverData.name);
-                    _ownerPic = GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW ? String(TRIBES.TribeForBaseID(_wmID).profilepic) : String(serverData.pic_square);
+                    // _ownerName = GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW ? String(TRIBES.TribeForBaseID(_wmID).name) : String(serverData.name);
+                    // _ownerPic = GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW ? String(TRIBES.TribeForBaseID(_wmID).profilepic) : String(serverData.pic_square);
+                    // A Hell-Raisers Moloch yard has `wmid` 0, which TribeForBaseID takes for Brukkarg
+                    var yardTribe:Object = HellRaisers.isInMolochYard() ? TRIBES.molochTribe : TRIBES.TribeForBaseID(_wmID);
+                    _ownerName = GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW ? String(yardTribe.name) : String(serverData.name);
+                    _ownerPic = GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW ? String(HellRaisers.isInMolochYard() ? HellRaisers.MOLOCH_PORTRAIT : yardTribe.profilepic) : String(serverData.pic_square);
                     if (!GLOBAL._flags.viximo && !GLOBAL._flags.kongregate) {
                         if (serverData.promotiontimer) {
                             if (serverData.promotiontimer is int) {
@@ -1492,7 +1499,8 @@ package {
             if (!MapRoomManager.instance.isInMapRoom3 && GLOBAL._currentCell && (isOutpostOrInfernoOutpost || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW)) {
                 terrainType = (GLOBAL._currentCell as MapRoomCell).terrain;
             }
-            if (BASE.isInfernoMainYardOrOutpost) {
+            // if (BASE.isInfernoMainYardOrOutpost) {
+            if (BASE.isInfernoBuiltYard) {
                 terrainType = "lava";
             }
             var map:MAP = new MAP(terrainType);
@@ -3337,7 +3345,7 @@ package {
                 _lastSaved = GLOBAL.Timestamp();
                 return false;
             }
-            if (isInfernoMainYardOrOutpost || _infernoSaveLoad && saveData.type == "inferno" || isEventBaseId(_baseID) && GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK) {
+            if (isInfernoMainYardOrOutpost || _infernoSaveLoad && saveData.type == "inferno" || isEventBaseId(_baseID) && GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || HellRaisers.isMolochYardAttack()) {
                 new URLLoaderApi().load(GLOBAL._infBaseURL + "save", saveDataList, handleLoadSuccessful, handleLoadError);
             }
             else {
@@ -5420,6 +5428,10 @@ package {
             return m_yardType == EnumYardType.INFERNO_OUTPOST || m_yardType == EnumYardType.INFERNO_YARD;
         }
 
+        public static function get isInfernoBuiltYard():Boolean {
+            return isInfernoMainYardOrOutpost || HellRaisers.isInMolochYard();
+        }
+
         public static function get isMainYard():Boolean {
             return m_yardType == EnumYardType.MAIN_YARD || m_yardType == EnumYardType.PLAYER;
         }
@@ -5558,8 +5570,10 @@ package {
             var _loc2_:Vector.<Object> = null;
             var _loc3_:BFOUNDATION = null;
             _loc1_ = 0;
-            _loc2_ = InstanceManager.getInstancesByClass(!!BASE.isInfernoMainYardOrOutpost ? HOUSINGBUNKER : BUILDING15);
-            if (isInfernoMainYardOrOutpost) {
+            // _loc2_ = InstanceManager.getInstancesByClass(!!BASE.isInfernoMainYardOrOutpost ? HOUSINGBUNKER : BUILDING15);
+            // if (isInfernoMainYardOrOutpost) {
+            _loc2_ = InstanceManager.getInstancesByClass(isInfernoBuiltYard ? HOUSINGBUNKER : BUILDING15);
+            if (isInfernoBuiltYard) {
                 if (_loc2_[0]) {
                     _loc1_ = Math.min(4, _loc2_[0]._lvl.Get());
                 }
@@ -5580,7 +5594,8 @@ package {
             var _loc10_:int = 0;
             var _loc11_:int = 0;
             _loc6_ = [];
-            _loc7_ = InstanceManager.getInstancesByClass(!!BASE.isInfernoMainYardOrOutpost ? HOUSINGBUNKER : BUILDING15);
+            // _loc7_ = InstanceManager.getInstancesByClass(!!BASE.isInfernoMainYardOrOutpost ? HOUSINGBUNKER : BUILDING15);
+            _loc7_ = InstanceManager.getInstancesByClass(isInfernoBuiltYard ? HOUSINGBUNKER : BUILDING15);
             for each (_loc8_ in _loc7_) {
                 if (_loc8_ != param3) {
                     if (!(param4 == true && _loc8_._countdownBuild.Get() > 0)) {

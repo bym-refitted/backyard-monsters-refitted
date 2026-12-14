@@ -32,6 +32,16 @@ const HEX_OFFSETS_ODD_ROW = [
 export const getHexNeighborOffsets = (y: number) => y % 2 === 1 ? HEX_OFFSETS_ODD_ROW : HEX_OFFSETS_EVEN_ROW;
 
 /**
+ * Returns the positions of a cell's 6 hex neighbours.
+ *
+ * @param x - The cell's column
+ * @param y - The cell's row
+ * @returns The neighbours' [x, y] positions
+ */
+export const getHexNeighbors = (x: number, y: number): HexCoord[] =>
+  getHexNeighborOffsets(y).map(([dx, dy]) => [x + dx, y + dy]);
+
+/**
  * Converts odd-r offset coordinates to cube coordinates.
  */
 const offsetToCube = (x: number, y: number) => {
