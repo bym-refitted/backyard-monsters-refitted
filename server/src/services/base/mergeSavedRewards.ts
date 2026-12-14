@@ -4,7 +4,7 @@ import type { RewardsData } from "../../types/RewardData.js";
 
 type Rewards = RewardsData | null | undefined;
 
-const SERVER_OWNED_REWARDS: string[] = [...SPURTZ_REWARDS, Reward.KORATH];
+const SERVER_OWNED_REWARDS: string[] = [...SPURTZ_REWARDS, Reward.KORATH, Reward.REZGHUL];
 
 const isServerOwned = (id: string) => SERVER_OWNED_REWARDS.includes(id);
 

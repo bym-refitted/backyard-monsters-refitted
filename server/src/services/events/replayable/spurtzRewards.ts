@@ -20,7 +20,7 @@ type Buildings = BuildingDataMap | null | undefined;
  * @param {Rewards} rewards - The player's rewards
  * @returns {number} The index in SPURTZ_REWARDS of the highest one held, or -1 for none
  */
-const getHeldRank = (rewards: Rewards) => {
+export const getHeldRank = (rewards: Rewards) => {
   if (!rewards) return -1;
 
   return SPURTZ_REWARDS.findLastIndex((reward) => Object.hasOwn(rewards, reward));
@@ -32,7 +32,7 @@ const getHeldRank = (rewards: Rewards) => {
  * @param {Rewards} rewards - The player's rewards
  * @returns {RewardsData} The other rewards
  */
-const withoutSpurtzRewards = (rewards: Rewards): RewardsData => {
+export const withoutSpurtzRewards = (rewards: Rewards): RewardsData => {
   const entries = Object.entries(rewards ?? {});
   const otherEntries = entries.filter(([id]) => !SPURTZ_REWARDS.some((reward) => reward === id));
 

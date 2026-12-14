@@ -24,6 +24,7 @@ package {
     import com.monsters.monsters.champions.ChampionBase;
     import com.monsters.pathing.PATHING;
     import com.monsters.player.Player;
+    import com.monsters.replayableEvents.attacking.hellRaisers.HellRaisers;
     import com.monsters.siege.SiegeFactory;
     import com.monsters.siege.SiegeLab;
     import com.monsters.siege.SiegeWeapons;
@@ -723,6 +724,10 @@ package {
         }
 
         public static function SetBuildingProps():void {
+            if (HellRaisers.isInMolochYard()) {
+                _buildingProps = INFERNOYARDPROPS._infernoYardProps;
+                return;
+            }
             switch (BASE.yardType) {
                 case EnumYardType.INFERNO_YARD:
                     _buildingProps = INFERNOYARDPROPS._infernoYardProps;
@@ -872,7 +877,13 @@ package {
                     _attackersFlinger = 4;
                 }
             }
-            switch (_loadmode) {
+            var musicMode:String = _loadmode;
+
+            if (HellRaisers.isInMolochYard()) {
+                musicMode = _loadmode == e_BASE_MODE.WMATTACK || _loadmode == e_BASE_MODE.ATTACK ? e_BASE_MODE.IWMATTACK : e_BASE_MODE.IVIEW;
+            }
+            // switch (_loadmode) {
+            switch (musicMode) {
                 case e_BASE_MODE.IATTACK:
                 case e_BASE_MODE.IWMATTACK:
                     SOUNDS.PlayMusic("musiciattack");

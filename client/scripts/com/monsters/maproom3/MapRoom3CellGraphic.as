@@ -453,6 +453,10 @@ package com.monsters.maproom3 {
                     if (this.m_Cell.isOwnedByWildMonster) {
                         _loc1_ = new Bitmap(MapRoom3AssetCache.instance.GetAsset(this.m_Cell.isDestroyed ? MapRoom3AssetCache.CELL_ICON_WILD_MONSTER_BASE : MapRoom3AssetCache.CELL_ICON_WILD_MONSTER_BASE));
                     }
+                    break;
+                case EnumYardType.INFERNO_YARD:
+                    // Hell-Raisers: Moloch's yards are the only Inferno yards on the Map Room 3 map
+                    _loc1_ = new Bitmap(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.CELL_ICON_HELLRAISER_EVENT_BASE));
             }
             if (_loc2_) {
                 _loc3_ = new Bitmap(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.CELL_ICON_FULLY_FORTIFIED_FRONT));
@@ -470,9 +474,22 @@ package com.monsters.maproom3 {
                 _loc4_.y = Math.round((HEX_HEIGHT - _loc4_.height) * 0.5);
                 this.m_IconLayer.addChildAt(_loc4_, 0);
             }
+            if (this.m_Cell.cellType == EnumYardType.INFERNO_YARD) {
+                this.DrawMolochCrater();
+            }
             if (this.m_Cell.isInRangeOfStronghold && !MapRoom3.mapRoom3Window.IsZoomedOut()) {
                 this.DrawBuffedEffect();
             }
+        }
+
+        /**
+         * Draws the lava crater a Hell-Raisers Moloch yard stands on, under its Under Hall.
+         */
+        private function DrawMolochCrater():void {
+            var crater:Bitmap = new Bitmap(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.CELL_ICON_HELLRAISER_EVENT_BASE_TILE));
+            crater.x = Math.round((HEX_WIDTH - crater.width) * 0.5);
+            crater.y = Math.round((HEX_HEIGHT - crater.height) * 0.5);
+            this.m_IconLayer.addChildAt(crater, 0);
         }
 
         private function GetFortificationIconToDisplay():Bitmap {

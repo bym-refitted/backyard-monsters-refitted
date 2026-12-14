@@ -19,6 +19,7 @@ import { runningPowerups } from "../../../services/alliance/powerups.js";
 import { visibleCredits } from "../../../services/user/shinyLock.js";
 import { isInKrallenMapRoom } from "../../../services/events/krallen/krallenRound.js";
 import { isEventBase, loadEventBase } from "../../../services/events/replayable/eventBases.js";
+import { isMolochBaseId, loadMolochYard } from "../../../services/events/hellRaisers/hellRaiserYards.js";
 
 const UpdateSavedSchema = z.object({
   type: z.string(),
@@ -59,6 +60,11 @@ export const updateSaved: KoaController = async (ctx) => {
     default:
       if (isEventBase(baseid)) {
         baseSave = await loadEventBase(user, baseid);
+        break;
+      }
+
+      if (isMolochBaseId(worldid, baseid)) {
+        baseSave = await loadMolochYard(user, baseid);
         break;
       }
 

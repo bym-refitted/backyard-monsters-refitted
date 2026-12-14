@@ -6,17 +6,16 @@ import { extractTownHall, type TownHall } from "../../utils/extractTownHall.js";
  * Adds rewards to the user's save data based on their Town Hall level.
  *
  * Town Hall Level 5: Vorg and Slimeattikus unblocked, so they can be researched
- * Town Hall Level 8: Rezghul
  *
  * @param {Save} userSave - The user's save data.
  * @returns {Promise<void>} A promise that resolves when the balanced rewards are added.
  */
 export const balancedReward = async (userSave: Save) => {
   let rewards = userSave.rewards!;
-  const { VORG, SLIMEATTIKUS, REZGHUL } = Reward;
+  const { VORG, SLIMEATTIKUS } = Reward;
 
   // Early return if all rewards are already assigned
-  if (rewards[VORG] && rewards[SLIMEATTIKUS] && rewards[REZGHUL]) return;
+  if (rewards[VORG] && rewards[SLIMEATTIKUS]) return;
 
   const townHall: TownHall | null = extractTownHall(userSave.buildingdata ?? {});
   if (!townHall || !townHall.l) return;
@@ -30,10 +29,5 @@ export const balancedReward = async (userSave: Save) => {
 
   if (townHallLevel >= 5 && !rewards[SLIMEATTIKUS]) {
     rewards[SLIMEATTIKUS] = { id: SLIMEATTIKUS };
-  }
-
-  // Town Hall Level 8
-  if (townHallLevel >= 8 && !rewards[REZGHUL]) {
-    rewards[REZGHUL] = { id: REZGHUL };
   }
 };

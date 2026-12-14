@@ -43,6 +43,9 @@ export class Event {
   @Property({ type: "json", columnType: "jsonb" })
   taken_outposts: Opt<string[]> = [];
 
+  @Property({ type: "number" })
+  xp_spent: Opt<number> = 0;
+
   @Property({ type: Date, onUpdate: () => new Date() })
   updated_at: Opt<Date> = new Date();
 }

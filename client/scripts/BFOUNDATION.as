@@ -3265,7 +3265,8 @@ package {
             if (_loc1_.hitCls) {
                 return new (_loc1_.hitCls as Class)();
             }
-            var _loc2_:Boolean = BASE.isInfernoMainYardOrOutpost;
+            // var _loc2_:Boolean = BASE.isInfernoMainYardOrOutpost;
+            var _loc2_:Boolean = BASE.isInfernoBuiltYard;
             if (this._type == 1) {
                 return _loc2_ ? new boneCrusherHit() : new building1hit();
             }
