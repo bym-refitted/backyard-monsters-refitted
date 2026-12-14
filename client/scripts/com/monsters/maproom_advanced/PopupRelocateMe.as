@@ -1,6 +1,7 @@
 package com.monsters.maproom_advanced {
 
     import com.cc.utils.SecNum;
+    import com.monsters.enums.EnumYardType;
     import com.monsters.maproom_manager.MapRoomManager;
     import flash.display.*;
     import flash.events.Event;
@@ -96,6 +97,7 @@ package com.monsters.maproom_advanced {
         }
 
         public function Cleanup():void {
+            removeEventListener(Event.ENTER_FRAME, RelocateComplete);
             if (_onInstantClick != null) {
                 this.mcInstant.bAction.removeEventListener(MouseEvent.CLICK, _onInstantClick);
             }
@@ -160,9 +162,8 @@ package com.monsters.maproom_advanced {
                         addEventListener(Event.ENTER_FRAME, RelocateComplete);
                         MapRoomManager.instance.Tick();
 
-                        if (MapRoomPopup.instance) {
-                            MapRoomPopup.instance.CloseMapRoomAfterMigration();
-                        }
+                        BASE.yardType = EnumYardType.MAIN_YARD;
+                        BASE.LoadBase(null, 0, GLOBAL._homeBaseID, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
                     }
                 }
                 else {

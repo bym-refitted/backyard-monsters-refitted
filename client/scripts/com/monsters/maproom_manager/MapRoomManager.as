@@ -104,6 +104,7 @@ package com.monsters.maproom_manager {
         }
 
         public function init(onMapRoom3:Boolean, mapRoom3HeaderURL:String):void {
+            MapRoom.DiscardPreparation();
             this.m_CurrentMapRoom = onMapRoom3 ? new MapRoom3(mapRoom3HeaderURL) : new MapRoom();
             if (onMapRoom3) {
                 this.mapRoomVersion = MAP_ROOM_VERSION_3;
@@ -122,6 +123,9 @@ package com.monsters.maproom_manager {
             }
             if (param1 == MAP_ROOM_VERSION_1 && this.m_CurrentMapRoom is MapRoom3) {
                 param1 = MAP_ROOM_VERSION_3;
+            }
+            if (param1 != MAP_ROOM_VERSION_2) {
+                MapRoom.DiscardPreparation();
             }
             this.m_MapRoomVersion = param1;
         }
@@ -151,6 +155,9 @@ package com.monsters.maproom_manager {
                 return;
             }
             if ((!BASE.isMainYard || GLOBAL._bMap && GLOBAL._bMap._canFunction || GLOBAL.mode != GLOBAL.e_BASE_MODE.BUILD) && (GLOBAL.mode == "help" || !this.isOpen)) {
+                if (this.isInMapRoom2 && !this.isOpen && GLOBAL.TryOpenPreparedMap()) {
+                    return;
+                }
                 PLEASEWAIT.Show(KEYS.Get("newmap_opening"));
                 if (this.isOpen) {
                     this.Hide();
