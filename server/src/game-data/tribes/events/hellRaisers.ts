@@ -28,17 +28,21 @@ const yardDefaults = {
 /**
  * The Hell-Raisers Moloch yards, keyed by level and design ("15A" to "55C"): 27 layouts, as in the original.
  *
- * All 27 are the original designs' building data. Defenders are not known for any design, so the Housing is
- * empty. Their base ids are given per map cell when they are raised (see services/events/hellRaisers), so none
- * is set here.
+ * All 27 are the original designs' building data, with their compound defenders in `monsters` and the
+ * defenders' levels in `academy`, rising from level 1 in the first tier a monster appears in to level 6 at 55.
+ * A compound is raised above its tier's level where needed to house them, as the client culls monsters over
+ * capacity. Their base ids are given per map cell when they are raised (see services/events/hellRaisers), so
+ * none is set here.
  */
 export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData> = {
   "15A": {
     ...yardDefaults,
     level: 15,
+    monsters: { IC1: 6, C19: 1 },
+    academy: { IC1: { level: 1 }, C19: { level: 1 } },
     buildingdata: {
       "0": { X: -115, Y: -105, t: 14, id: 0 },
-      "8": { X: -75, Y: -265, t: 128, id: 8 },
+      "8": { X: -75, Y: -265, l: 3, t: 128, id: 8 },
       "9": { X: -25, Y: 55, t: 13, id: 9, rCP: 13 },
       "12": { X: -275, Y: 75, l: 2, t: 21, id: 12 },
       "13": { X: -250, Y: -260, t: 21, id: 13 },
@@ -53,9 +57,11 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "15B": {
     ...yardDefaults,
     level: 15,
+    monsters: { IC1: 5, C19: 1 },
+    academy: { IC1: { level: 1 }, C19: { level: 1 } },
     buildingdata: {
       "0": { X: -170, Y: -250, t: 14, id: 0 },
-      "8": { X: -175, Y: 15, t: 128, id: 8 },
+      "8": { X: -175, Y: 15, l: 3, t: 128, id: 8 },
       "9": { X: -95, Y: -85, t: 13, id: 9, rCP: 13 },
       "12": { X: 10, Y: -90, l: 2, t: 21, id: 12 },
       "13": { X: -245, Y: 105, t: 21, id: 13 },
@@ -70,6 +76,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "15C": {
     ...yardDefaults,
     level: 15,
+    monsters: { IC1: 7, C19: 1 },
+    academy: { IC1: { level: 1 }, C19: { level: 1 } },
     buildingdata: {
       "0": { X: -160, Y: -110, l: 2, t: 14, id: 0 },
       "8": { X: -230, Y: -340, l: 2, t: 128, id: 8 },
@@ -88,9 +96,11 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "20A": {
     ...yardDefaults,
     level: 20,
+    monsters: { IC1: 12, C19: 1 },
+    academy: { IC1: { level: 2 }, C19: { level: 2 } },
     buildingdata: {
       "0": { X: -160, Y: -110, l: 2, t: 14, id: 0 },
-      "8": { X: -120, Y: -270, l: 2, t: 128, id: 8 },
+      "8": { X: -120, Y: -270, l: 3, t: 128, id: 8 },
       "12": { X: -190, Y: -280, l: 2, t: 21, id: 12 },
       "13": { X: -235, Y: -25, l: 3, t: 21, id: 13 },
       "14": { X: -130, Y: 150, l: 2, t: 130, id: 14 },
@@ -135,9 +145,11 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "20B": {
     ...yardDefaults,
     level: 20,
+    monsters: { IC1: 12, C19: 1 },
+    academy: { IC1: { level: 2 }, C19: { level: 2 } },
     buildingdata: {
       "0": { X: -90, Y: -250, l: 2, t: 14, id: 0 },
-      "8": { X: -90, Y: 20, l: 2, t: 128, id: 8 },
+      "8": { X: -90, Y: 20, l: 3, t: 128, id: 8 },
       "12": { X: 70, Y: 110, l: 2, t: 21, id: 12 },
       "13": { X: 90, Y: -90, l: 3, t: 21, id: 13 },
       "14": { X: -190, Y: -70, l: 2, t: 130, id: 14 },
@@ -182,6 +194,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "20C": {
     ...yardDefaults,
     level: 20,
+    monsters: { IC1: 15, C19: 1 },
+    academy: { IC1: { level: 2 }, C19: { level: 2 } },
     buildingdata: {
       "0": { X: -180, Y: -110, l: 3, t: 14, id: 0 },
       "8": { X: -230, Y: -340, l: 2, t: 128, id: 8 },
@@ -201,9 +215,11 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "25A": {
     ...yardDefaults,
     level: 25,
+    monsters: { IC1: 10, IC4: 5, C19: 1 },
+    academy: { IC1: { level: 2 }, IC4: { level: 1 }, C19: { level: 2 } },
     buildingdata: {
       "0": { X: -100, Y: -170, l: 2, t: 14, id: 0 },
-      "8": { X: -50, Y: -330, l: 3, t: 128, id: 8 },
+      "8": { X: -50, Y: -330, l: 4, t: 128, id: 8 },
       "12": { X: 50, Y: 110, l: 3, t: 21, id: 12 },
       "13": { X: 65, Y: -155, l: 3, t: 21, id: 13 },
       "14": { X: -175, Y: -145, l: 3, t: 130, id: 14 },
@@ -248,9 +264,11 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "25B": {
     ...yardDefaults,
     level: 25,
+    monsters: { IC1: 13, IC4: 7, C19: 1 },
+    academy: { IC1: { level: 2 }, IC4: { level: 1 }, C19: { level: 2 } },
     buildingdata: {
       "0": { X: -90, Y: -250, l: 2, t: 14, id: 0 },
-      "8": { X: -90, Y: 20, l: 3, t: 128, id: 8 },
+      "8": { X: -90, Y: 20, l: 4, t: 128, id: 8 },
       "12": { X: 70, Y: 110, l: 3, t: 21, id: 12 },
       "13": { X: 90, Y: -90, l: 3, t: 21, id: 13 },
       "14": { X: -190, Y: -70, l: 3, t: 130, id: 14 },
@@ -295,6 +313,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "25C": {
     ...yardDefaults,
     level: 25,
+    monsters: { IC1: 13, IC4: 7, C19: 1 },
+    academy: { IC1: { level: 2 }, IC4: { level: 1 }, C19: { level: 2 } },
     buildingdata: {
       "0": { X: -150, Y: -90, l: 4, t: 14, id: 0 },
       "8": { X: -200, Y: -320, l: 3, t: 128, id: 8 },
@@ -346,6 +366,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "30A": {
     ...yardDefaults,
     level: 30,
+    monsters: { IC1: 14, C19: 1 },
+    academy: { IC1: { level: 3 }, C19: { level: 3 } },
     buildingdata: {
       "0": { X: -75, Y: -255, l: 4, t: 14, id: 0 },
       "8": { X: 0, Y: -90, l: 3, t: 128, id: 8 },
@@ -428,9 +450,11 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "30B": {
     ...yardDefaults,
     level: 30,
+    monsters: { IC1: 16, IC4: 4, C19: 3 },
+    academy: { IC1: { level: 3 }, IC4: { level: 2 }, C19: { level: 3 } },
     buildingdata: {
       "0": { X: -75, Y: -255, l: 4, t: 14, id: 0 },
-      "8": { X: 0, Y: -90, l: 3, t: 128, id: 8 },
+      "8": { X: 0, Y: -90, l: 4, t: 128, id: 8 },
       "12": { X: -45, Y: -325, l: 4, t: 21, id: 12 },
       "13": { X: -160, Y: 70, l: 3, t: 21, id: 13 },
       "14": { X: 160, Y: -90, l: 4, t: 130, id: 14 },
@@ -510,9 +534,11 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "30C": {
     ...yardDefaults,
     level: 30,
+    monsters: { IC1: 16, IC4: 5, C19: 3 },
+    academy: { IC1: { level: 3 }, IC4: { level: 2 }, C19: { level: 3 } },
     buildingdata: {
       "0": { X: -230, Y: -230, l: 4, t: 14, id: 0 },
-      "8": { X: -140, Y: -390, l: 3, t: 128, id: 8 },
+      "8": { X: -140, Y: -390, l: 4, t: 128, id: 8 },
       "12": { X: 0, Y: 0, l: 4, t: 21, id: 12 },
       "13": { X: -210, Y: -300, l: 3, t: 21, id: 13 },
       "14": { X: -140, Y: -70, l: 4, t: 130, id: 14 },
@@ -589,6 +615,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "35A": {
     ...yardDefaults,
     level: 35,
+    monsters: { IC1: 16, IC4: 6, IC5: 1, C19: 2 },
+    academy: { IC1: { level: 4 }, IC4: { level: 3 }, IC5: { level: 1 }, C19: { level: 4 } },
     buildingdata: {
       "0": { X: -145, Y: -395, l: 4, t: 14, id: 0 },
       "8": { X: -145, Y: -125, l: 4, t: 128, id: 8 },
@@ -732,6 +760,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "35B": {
     ...yardDefaults,
     level: 35,
+    monsters: { IC1: 14, IC4: 8, C19: 1 },
+    academy: { IC1: { level: 4 }, IC4: { level: 3 }, C19: { level: 4 } },
     buildingdata: {
       "0": { X: -75, Y: -255, l: 4, t: 14, id: 0 },
       "8": { X: 0, Y: -90, l: 4, t: 128, id: 8 },
@@ -872,6 +902,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "35C": {
     ...yardDefaults,
     level: 35,
+    monsters: { IC1: 20, IC4: 10, C19: 2 },
+    academy: { IC1: { level: 4 }, IC4: { level: 3 }, C19: { level: 4 } },
     buildingdata: {
       "0": { X: -70, Y: -80, l: 4, t: 14, id: 0 },
       "8": { X: -230, Y: 10, l: 4, t: 128, id: 8 },
@@ -976,6 +1008,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "40A": {
     ...yardDefaults,
     level: 40,
+    monsters: { IC5: 15, IC8: 6 },
+    academy: { IC5: { level: 2 }, IC8: { level: 1 } },
     buildingdata: {
       "0": { X: -145, Y: -395, l: 6, t: 14, id: 0 },
       "8": { X: -145, Y: -125, l: 5, t: 128, id: 8 },
@@ -1200,6 +1234,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "40B": {
     ...yardDefaults,
     level: 40,
+    monsters: { IC1: 20, IC4: 5, C19: 3 },
+    academy: { IC1: { level: 4 }, IC4: { level: 4 }, C19: { level: 4 } },
     buildingdata: {
       "0": { X: -95, Y: -145, l: 6, t: 14, id: 0 },
       "8": { X: -195, Y: -315, l: 5, t: 128, id: 8 },
@@ -1415,6 +1451,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "40C": {
     ...yardDefaults,
     level: 40,
+    monsters: { IC5: 20, IC8: 6 },
+    academy: { IC5: { level: 2 }, IC8: { level: 1 } },
     buildingdata: {
       "0": { X: -60, Y: -90, l: 6, t: 14, id: 0 },
       "8": { X: 30, Y: -250, l: 4, t: 128, id: 8 },
@@ -1543,6 +1581,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "45A": {
     ...yardDefaults,
     level: 45,
+    monsters: { IC5: 10, IC8: 11, C19: 4 },
+    academy: { IC5: { level: 4 }, IC8: { level: 3 }, C19: { level: 5 } },
     buildingdata: {
       "0": { X: -90, Y: -370, l: 6, t: 14, id: 0 },
       "8": { X: -95, Y: 45, l: 5, t: 128, id: 8 },
@@ -1784,9 +1824,11 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "45B": {
     ...yardDefaults,
     level: 45,
+    monsters: { IC5: 10, IC8: 9, C19: 4 },
+    academy: { IC5: { level: 4 }, IC8: { level: 3 }, C19: { level: 5 } },
     buildingdata: {
       "0": { X: 115, Y: 15, l: 6, t: 14, id: 0 },
-      "8": { X: 15, Y: -155, l: 5, t: 128, id: 8 },
+      "8": { X: 15, Y: -155, l: 6, t: 128, id: 8 },
       "13": { X: 45, Y: 105, l: 6, t: 21, id: 13 },
       "14": { X: 225, Y: -325, l: 6, t: 130, id: 14 },
       "15": { X: 145, Y: -435, l: 5, t: 130, id: 15 },
@@ -2029,6 +2071,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "45C": {
     ...yardDefaults,
     level: 45,
+    monsters: { IC5: 10, IC8: 8, C19: 4 },
+    academy: { IC5: { level: 4 }, IC8: { level: 3 }, C19: { level: 5 } },
     buildingdata: {
       "0": { X: 100, Y: -120, l: 6, t: 14, id: 0 },
       "8": { X: 210, Y: -370, l: 5, t: 128, id: 8 },
@@ -2182,6 +2226,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "50A": {
     ...yardDefaults,
     level: 50,
+    monsters: { IC5: 16, IC8: 6, C19: 6 },
+    academy: { IC5: { level: 5 }, IC8: { level: 4 }, C19: { level: 5 } },
     buildingdata: {
       "0": { X: 60, Y: -20, l: 6, t: 14, id: 0 },
       "8": { X: -20, Y: -180, l: 5, t: 128, id: 8 },
@@ -2431,6 +2477,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "50B": {
     ...yardDefaults,
     level: 50,
+    monsters: { IC5: 12, IC8: 8, C19: 5 },
+    academy: { IC5: { level: 5 }, IC8: { level: 4 }, C19: { level: 5 } },
     buildingdata: {
       "0": { X: 255, Y: 95, l: 6, t: 14, id: 0 },
       "8": { X: 95, Y: 85, l: 5, t: 128, id: 8 },
@@ -2680,6 +2728,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "50C": {
     ...yardDefaults,
     level: 50,
+    monsters: { IC5: 15, IC8: 8, C19: 6 },
+    academy: { IC5: { level: 5 }, IC8: { level: 4 }, C19: { level: 5 } },
     buildingdata: {
       "0": { X: 25, Y: -165, l: 6, t: 14, id: 0 },
       "8": { X: 155, Y: 185, l: 6, t: 128, id: 8 },
@@ -2863,6 +2913,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "55A": {
     ...yardDefaults,
     level: 55,
+    monsters: { IC5: 22, IC8: 14, C19: 5 },
+    academy: { IC5: { level: 6 }, IC8: { level: 6 }, C19: { level: 6 } },
     buildingdata: {
       "0": { X: 35, Y: -35, l: 6, t: 14, id: 0 },
       "8": { X: 165, Y: -195, l: 6, t: 128, id: 8 },
@@ -3130,6 +3182,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "55B": {
     ...yardDefaults,
     level: 55,
+    monsters: { IC5: 18, IC8: 11, C19: 5 },
+    academy: { IC5: { level: 6 }, IC8: { level: 6 }, C19: { level: 6 } },
     buildingdata: {
       "0": { X: 60, Y: -80, l: 6, t: 14, id: 0 },
       "8": { X: -70, Y: 80, l: 6, t: 128, id: 8 },
@@ -3413,6 +3467,8 @@ export const hellRaisersYards: Record<`${number}${HellRaisersDesign}`, SaveData>
   "55C": {
     ...yardDefaults,
     level: 55,
+    monsters: { IC5: 18, IC8: 11, C19: 5 },
+    academy: { IC5: { level: 6 }, IC8: { level: 6 }, C19: { level: 6 } },
     buildingdata: {
       "0": { X: 80, Y: -70, l: 6, t: 14, id: 0 },
       "8": { X: -160, Y: -310, l: 6, t: 128, id: 8 },
