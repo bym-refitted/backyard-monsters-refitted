@@ -2,7 +2,7 @@ import { Save } from "../../../../database/models/save.model.js";
 import { updateMonsters } from "../../../../services/base/updateMonsters.js";
 
 export interface MonsterUpdate {
-  m: {
+  m?: {
     housed: {};
     hid: [];
     space: number;
@@ -14,6 +14,7 @@ export interface MonsterUpdate {
     saved: number;
   };
   baseid: number;
+  p?: number;
 }
 
 type MonsterUpdatePayload = MonsterUpdate[] | Record<string, unknown>;
@@ -27,7 +28,8 @@ type MonsterUpdatePayload = MonsterUpdate[] | Record<string, unknown>;
  *
  * MR2: The client sends an array of cell updates `[{ baseid, m: housingState }, ...]`.
  * The entry matching the attacker's baseid updates `userSave.monsters`; remaining entries
- * update other bases (e.g. outpost housing) via `updateMonsters`.
+ * update other bases (e.g. outpost housing) via `updateMonsters`. An entry without `m` only
+ * drops that base's protection, so it leaves the stored roster alone.
  *
  * @param {MonsterUpdatePayload} monsters - Parsed monsterupdate payload
  * @param {Save} userSave - The attacking user's save to update
@@ -39,15 +41,12 @@ export const monsterUpdateHandler = async (monsters: MonsterUpdatePayload, userS
   }
 
   if (monsters.length > 0) {
-    const authMonsters = monsters.find(
-      ({ baseid }) => baseid.toString() === userSave.baseid
-    );
+    const authMonsters = monsters.find(({ baseid }) => baseid.toString() === userSave.baseid);
+    const monsterUpdates = monsters.filter(({ baseid }) => baseid.toString() != userSave.baseid);
 
-    const monsterUpdates = monsters.filter(
-      ({ baseid }) => baseid.toString() != userSave.baseid
-    );
+    const mainYardRoster = authMonsters?.m;
 
-    if (authMonsters) userSave.monsters = authMonsters.m;
+    if (mainYardRoster) userSave.monsters = mainYardRoster;
 
     if (monsterUpdates.length > 0) await updateMonsters(monsterUpdates, userSave.saveuserid);
   }

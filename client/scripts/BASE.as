@@ -264,6 +264,8 @@ package {
 
         public static var _ideltaResources:Object = null;
 
+        public static var _isavedDeltaResources:Object = null;
+
         public static var _iresources:Object = null;
 
         public static var _allianceArmamentTime:SecNum = new SecNum(0);
@@ -363,6 +365,12 @@ package {
                     "r2max": 0,
                     "r3max": 0,
                     "r4max": 0
+                };
+            _isavedDeltaResources = {
+                    "r1": new SecNum(0),
+                    "r2": new SecNum(0),
+                    "r3": new SecNum(0),
+                    "r4": new SecNum(0)
                 };
             _iresources = {
                     "r1": new SecNum(0),
@@ -2734,10 +2742,10 @@ package {
         private static function getInfernoResourcesSaveData():Object {
             var _loc2_:String = null;
             var _loc1_:Object = {
-                    "r1": _ideltaResources.r1.Get(),
-                    "r2": _ideltaResources.r2.Get(),
-                    "r3": _ideltaResources.r3.Get(),
-                    "r4": _ideltaResources.r4.Get(),
+                    "r1": _isavedDeltaResources.r1.Get(),
+                    "r2": _isavedDeltaResources.r2.Get(),
+                    "r3": _isavedDeltaResources.r3.Get(),
+                    "r4": _isavedDeltaResources.r4.Get(),
                     "r1max": _iresources.r1max,
                     "r2max": _iresources.r2max,
                     "r3max": _iresources.r3max,
@@ -3059,7 +3067,6 @@ package {
                 attackerHomeCell.isProtected = 0;
                 homeCellUpdates = {
                         "baseid": GLOBAL._homeBaseID,
-                        "m": attackerHomeCell.hpMonsterData,
                         "p": 1
                     };
                 cellUpdates.push(homeCellUpdates);
@@ -4635,6 +4642,13 @@ package {
             }
             _deltaResources = {"dirty": false};
             _hpDeltaResources = {"dirty": false};
+            var resourceKey:String;
+
+            for (var resourceIndex:int = 1; resourceIndex < 5; resourceIndex++) {
+                resourceKey = "r" + resourceIndex;
+                _isavedDeltaResources[resourceKey].Add(_ideltaResources[resourceKey].Get());
+                _ideltaResources[resourceKey].Set(0);
+            }
         }
 
         public static function CleanDeltaResources():void {
@@ -4644,10 +4658,10 @@ package {
                     "r3": new SecNum(0),
                     "r4": new SecNum(0)
                 };
-            _ideltaResources.r1.Set(0);
-            _ideltaResources.r2.Set(0);
-            _ideltaResources.r3.Set(0);
-            _ideltaResources.r4.Set(0);
+            _isavedDeltaResources.r1.Set(0);
+            _isavedDeltaResources.r2.Set(0);
+            _isavedDeltaResources.r3.Set(0);
+            _isavedDeltaResources.r4.Set(0);
         }
 
         public static function BuildBlockers(param1:BFOUNDATION, param2:Boolean = false):String {

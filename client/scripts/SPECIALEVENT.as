@@ -1591,7 +1591,7 @@ package {
             var _loc3_:int = 0;
             var _loc4_:int = 0;
             var _loc5_:int = 0;
-            var _loc6_:Array = null;
+            var spawnedGroups:Array = null;
             var _loc7_:Object = null;
             var _loc8_:Number = NaN;
             var _loc9_:Point = null;
@@ -1615,16 +1615,14 @@ package {
                     _loc5_ = int(WAVES[_wave.Get()][_group].rage);
                     GLOBAL._wmCreaturePowerups[_loc2_] = _loc3_;
                     GLOBAL._wmCreatureLevels[_loc2_] = _loc4_;
-                    _loc1_[0][4] = (_loc1_[0][4] + _randomDirection) % 360;
-                    _loc1_[0][3] = GLOBAL._mapWidth * 0.25;
                     if (_loc5_) {
                         WMATTACK._rage = _loc5_;
                     }
-                    _loc6_ = CUSTOMATTACKS.WMIAttack(_loc1_);
+                    spawnedGroups = CUSTOMATTACKS.WMIAttack(_loc1_, _randomDirection);
                     if (_loc5_) {
                         WMATTACK._rage = 0;
                     }
-                    _currentAttackers = _currentAttackers.concat(_loc6_);
+                    _currentAttackers = _currentAttackers.concat(spawnedGroups);
                     break;
                 case GUARDIAN:
                     _loc8_ = ((_loc7_ = WAVES[_wave.Get()][_group]).angle + _randomDirection) % 360;

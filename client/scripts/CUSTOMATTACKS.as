@@ -61,18 +61,30 @@ package {
             return _loc3_;
         }
 
-        public static function WMIAttack(param1:Array):Array {
+        public static function WMIAttack(wave:Array, rotation:Number):Array {
+            var spawnGroups:Array = [];
+
+            for each (var group:Array in wave) {
+                var spawn:Array = group.slice();
+                spawn[3] = GLOBAL._mapWidth * 0.25;
+                spawn[4] = (Number(group[4]) + rotation) % 360;
+                spawnGroups.push(spawn);
+            }
+
             _started = true;
             WMATTACK._isAI = false;
             WMATTACK.AttackB();
             UI2.Show("scareAway");
+
             if (UI2._scareAway) {
                 UI2._scareAway.addEventListener("scareAway", MONSTERBAITER.End);
             }
-            // return WMATTACK.SpawnA(param1);
+
             WMATTACK.isSpawningInvasionWave = true;
-            var spawnedGroups:Array = WMATTACK.SpawnA(param1);
+
+            var spawnedGroups:Array = WMATTACK.SpawnA(spawnGroups);
             WMATTACK.isSpawningInvasionWave = false;
+
             return spawnedGroups;
         }
 

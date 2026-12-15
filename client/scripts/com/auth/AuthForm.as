@@ -1070,9 +1070,10 @@ package com.auth {
                 if (isRegisterForm) {
                     if (isUsernameValid) {
                         var newUser:Array = [["username", usernameValue], ["email", emailValue], ["password", passwordValue], ["last_name", ""], ["pic_square", ""]];
+                        var registerRequest:URLLoaderApi = new URLLoaderApi();
 
-                        new URLLoaderApi().load(GLOBAL._apiURL + "player/register", newUser, registerNewUser, function(event:IOErrorEvent):void {
-                                GLOBAL.Message("An error occurred during registration on the server.");
+                        registerRequest.load(GLOBAL._apiURL + "player/register", newUser, registerNewUser, function(event:IOErrorEvent):void {
+                                GLOBAL.Message(URLLoaderApi.requestFailedMessage(event, registerRequest.status));
                             });
                     }
                     else {
