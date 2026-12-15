@@ -241,11 +241,63 @@ package {
             this._req = null;
         }
 
+        /**
+         * The HTTP status of the last response, or 0 when none was received
+         * (offline, DNS, TLS or a timeout).
+         */
+        public function get status():int {
+            return this._status;
+        }
+
+        /**
+         * The message to show a player when a request reached its onFail callback.
+         * Server errors with a JSON body never get here (they are passed to onComplete), so this is
+         * either an error status with no readable body, such as an nginx or Cloudflare error page,
+         * or no response at all.
+         *
+         * @param {IOErrorEvent} event - The IO error passed to onFail.
+         * @param {int} status - The request's HTTP status, from the `status` getter.
+         * @return {String} A player-facing message naming the HTTP status or the Flash error, e.g. "Error #2032".
+         */
+        public static function requestFailedMessage(event:IOErrorEvent, status:int):String {
+            if (status >= 400)
+                return "The server is unavailable right now (HTTP " + status + "). Please try again in a few minutes.";
+
+            var errorName:String = event && event.errorID ? "Error #" + event.errorID : "Connection error";
+            return "Couldn't reach the server. Please check your internet connection and try again in a few minutes. (" + errorName + ")";
+        }
+
+        /**
+         * Parses a response body. An error response that isn't JSON goes to onFail, the same as
+         * loadError sends one, since AIR delivers some error responses (such as an empty 503 on Android)
+         * through COMPLETE rather than IO_ERROR. Any other body that isn't JSON still throws, as it always has.
+         *
+         * @return {Object} The decoded body, or null when the response was handed to onFail instead.
+         */
+        private function decodeResponse():Object {
+            try {
+                return JSON.parse(this._req.data);
+            }
+            catch (parseError:Error) {
+                if (this._status < 400 || this._onError == null)
+                    throw parseError;
+
+                LOGGER.Log("err", "URLLoaderApi non-JSON response, HTTP status " + this._status + " " + this._url);
+                this._onError(new IOErrorEvent(IOErrorEvent.IO_ERROR, false, false, "HTTP " + this._status));
+            }
+            return null;
+        }
+
         private function fireComplete(param1:Event):void {
             if (this._onComplete === null) {
                 return;
             }
-            var decodedReqData:Object = JSON.parse(this._req.data);
+            // var decodedReqData:Object = JSON.parse(this._req.data);
+            var decodedReqData:Object = this.decodeResponse();
+
+            if (decodedReqData == null)
+                return;
+
             if (Boolean(this._onComplete)) {
                 if (decodedReqData) {
                     this._onComplete(decodedReqData);

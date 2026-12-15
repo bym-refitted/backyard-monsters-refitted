@@ -90,10 +90,13 @@ package {
                         }
                     }
                 };
+
+                var loginRequest:URLLoaderApi = new URLLoaderApi();
+
                 handleLoadError = function(error:IOErrorEvent):void {
-                    GLOBAL._layerTop.addChild(GLOBAL.Message("An error occurred during login on the server."));
+                    GLOBAL._layerTop.addChild(GLOBAL.Message(URLLoaderApi.requestFailedMessage(error, loginRequest.status)));
                 };
-                new URLLoaderApi().load(GLOBAL._apiURL + "player/getinfo", [["version", GLOBAL._version.Get()]].concat(authInfo), handleLoadSuccessful, handleLoadError);
+                loginRequest.load(GLOBAL._apiURL + "player/getinfo", [["version", GLOBAL._version.Get()]].concat(authInfo), handleLoadSuccessful, handleLoadError);
             }
             else {
                 ExternalInterface.addCallback("loginsuccessful", function(param1:String):void {
