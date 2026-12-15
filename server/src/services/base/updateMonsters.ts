@@ -29,7 +29,7 @@ export const updateMonsters = async (monsterupdates: MonsterUpdate[], saveuserid
 
     if (monsterUpdate) {
       save.protected = 0;
-      save.monsters = monsterUpdate.m;
+      if (monsterUpdate.m) save.monsters = monsterUpdate.m;
     }
   }
 };

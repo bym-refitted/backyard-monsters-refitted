@@ -3066,7 +3066,6 @@ package {
                 attackerHomeCell.isProtected = 0;
                 homeCellUpdates = {
                         "baseid": GLOBAL._homeBaseID,
-                        "m": attackerHomeCell.hpMonsterData,
                         "p": 1
                     };
                 cellUpdates.push(homeCellUpdates);
