@@ -12,8 +12,6 @@ package {
 
     public class URLLoaderApi {
 
-        public static var _data:String = "";
-
         private var _status:int;
 
         private var _url:String;
@@ -30,10 +28,71 @@ package {
             super();
         }
 
+        /**
+         * The HTTP status of the last response, or 0 when none was received
+         * (offline, DNS, TLS or a timeout).
+         */
+        public function get status():int {
+            return this._status;
+        }
+
+        /*
+       * This is the original networking function that was used to load data from the server by Kixeye,
+       * with some additons such as Bearer tokens in the header for authentication added by the Refitted team.
+       *
+       * The majority of the client uses this to access and load data from the server.
+       * It uses key-value pairs to send data in application/x-www-form-urlencoded format
+       * e.g. keyValuePairs: [["key1", "value1"], ["key2", "value2"]].
+       *
+       * @param {String} baseUrl - the URL to load data from.
+       * @param {Array} keyValuePairs - an array of key-value pairs to send in the request.
+       * @param {Function} onComplete - a callback function to be called on successful completion of the request.
+       * @param {Function} onFail - a callback function to be called on failure of the request.
+       * @return {void}
+       */
+        public function load(baseUrl:String, keyValuePairs:Array = null, onComplete:Function = null, onFail:Function = null):void {
+            var urlBuilder:URLRequest;
+            var urlVariables:URLVariables;
+            var authHeader:URLRequestHeader;
+            var currentIndex:int = 0;
+            var currentPair:Array = null;
+            var token:* = LOGIN.token;
+            this._onComplete = onComplete;
+            this._onError = onFail;
+            this._baseUrl = baseUrl;
+            this._url = baseUrl;
+
+            urlBuilder = new URLRequest(baseUrl);
+            urlVariables = new URLVariables();
+
+            if (keyValuePairs != null && keyValuePairs.length > 0) {
+                currentIndex = 0;
+                while (currentIndex < keyValuePairs.length) {
+                    currentPair = keyValuePairs[currentIndex];
+                    urlVariables[currentPair[0]] = currentPair[1];
+                    currentIndex++;
+                }
+            }
+
+            if (token) {
+                authHeader = new URLRequestHeader("Authorization", "Bearer " + token);
+                urlBuilder.requestHeaders.push(authHeader);
+            }
+
+            urlBuilder.data = urlVariables;
+            urlBuilder.method = URLRequestMethod.POST;
+
+            this._req = new URLLoader(urlBuilder);
+            this._req.addEventListener(Event.COMPLETE, this.fireComplete);
+            this._req.addEventListener(IOErrorEvent.IO_ERROR, this.loadError);
+            this._req.addEventListener(HTTPStatusEvent.HTTP_STATUS, this.onHttpStatus);
+            this._req.addEventListener(SecurityErrorEvent.SECURITY_ERROR, this.securityError);
+        }
+
         /*
        * This function was created by the Refitted team to send data to the server in JSON format.
        * It provides a more expressive, structured way for parsing and handling data on the server.
-       * 
+       *
        * @param {String} url - the URL to send data to.
        * @param {Object} data - the data to send in JSON format.
        * @param {String} method - the HTTP method to use (default is POST).
@@ -99,100 +158,56 @@ package {
             }
         }
 
-        /*
-       * This is the original networking function that was used to load data from the server by Kixeye,
-       * with some additons such as Bearer tokens in the header for authentication added by the Refitted team.
-       * 
-       * The majority of the client uses this to access and load data from the server.
-       * It uses key-value pairs to send data in application/x-www-form-urlencoded format
-       * e.g. keyValuePairs: [["key1", "value1"], ["key2", "value2"]].
-       * 
-       * @param {String} baseUrl - the URL to load data from.
-       * @param {Array} keyValuePairs - an array of key-value pairs to send in the request.
-       * @param {Function} onComplete - a callback function to be called on successful completion of the request.
-       * @param {Function} onFail - a callback function to be called on failure of the request.
-       * @return {void}
-       */
-        public function load(baseUrl:String, keyValuePairs:Array = null, onComplete:Function = null, onFail:Function = null):void {
-            var urlBuilder:URLRequest;
-            var urlVariables:URLVariables;
-            var authHeader:URLRequestHeader;
-            var currentIndex:int = 0;
-            var currentPair:Array = null;
-            var token:* = LOGIN.token;
-            this._onComplete = onComplete;
-            this._onError = onFail;
-            this._baseUrl = baseUrl;
-            this._url = baseUrl;
-            urlBuilder = new URLRequest(baseUrl);
-            urlVariables = new URLVariables();
-            if (keyValuePairs != null && keyValuePairs.length > 0) {
-                currentIndex = 0;
-                while (currentIndex < keyValuePairs.length) {
-                    currentPair = keyValuePairs[currentIndex];
-                    urlVariables[currentPair[0]] = currentPair[1];
-                    _data += keyValuePairs[currentIndex][0] + "=" + keyValuePairs[currentIndex][1] + "&";
-                    currentIndex++;
-                }
-            }
-            if (token) {
-                authHeader = new URLRequestHeader("Authorization", "Bearer " + token);
-                urlBuilder.requestHeaders.push(authHeader);
-            }
-            urlBuilder.data = urlVariables;
-            urlBuilder.method = URLRequestMethod.POST;
-            this._req = new URLLoader(urlBuilder);
-            this._req.addEventListener(Event.COMPLETE, this.fireComplete);
-            this._req.addEventListener(IOErrorEvent.IO_ERROR, this.loadError);
-            this._req.addEventListener(HTTPStatusEvent.HTTP_STATUS, this.setStatus);
-            this._req.addEventListener(SecurityErrorEvent.SECURITY_ERROR, function(event:SecurityErrorEvent):* {
-                    GLOBAL.initError = "Failed to connect to the server.";
-                    GLOBAL.eventDispatcher.dispatchEvent(new Event("initError"));
-                    return;
-                });
+        /**
+         * Detaches this request's listeners from its URLLoader and drops the loader, so neither
+         * onComplete nor onFail fires for it. It does not cancel the request itself, which still
+         * reaches the server. Nothing calls this yet: a finished loader is garbage collected with
+         * its listeners, so it is only needed to ignore the response to a request still in flight.
+         */
+        public function Clear():void {
+            this._req.removeEventListener(Event.COMPLETE, this.fireComplete);
+            this._req.removeEventListener(IOErrorEvent.IO_ERROR, this.loadError);
+            this._req.removeEventListener(HTTPStatusEvent.HTTP_STATUS, this.onHttpStatus);
+            this._req.removeEventListener(SecurityErrorEvent.SECURITY_ERROR, this.securityError);
+            this._req = null;
         }
 
-        private function setStatus(param1:HTTPStatusEvent):void {
-            this._status = param1.status;
-            switch (this._status) {
-                case 404:
-                    LOGGER.Log("err", "URLLoaderApi HTTP status " + this._status + " Not Found");
-                    break;
-                case 401:
-                    LOGGER.Log("err", "URLLoaderApi HTTP status " + this._status + " Unauthorized");
-                    break;
-                case 403:
-                    LOGGER.Log("err", "URLLoaderApi HTTP status " + this._status + " Forbidden");
-                    break;
-                case 405:
-                    LOGGER.Log("err", "URLLoaderApi HTTP status " + this._status + " Method Not Allowed");
-                    break;
-                case 406:
-                    LOGGER.Log("err", "URLLoaderApi HTTP status " + this._status + " Not Acceptable");
-                    break;
-                case 407:
-                    LOGGER.Log("err", "URLLoaderApi HTTP status " + this._status + " Proxy Authentication Required");
-                    break;
-                case 408:
-                    LOGGER.Log("err", "URLLoaderApi HTTP status " + this._status + " Request Timeout");
-                    break;
-                case 500:
-                    LOGGER.Log("err", "URLLoaderApi HTTP status " + this._status + " Internal Server Error");
-                    break;
-                case 501:
-                    LOGGER.Log("err", "URLLoaderApi HTTP status " + this._status + " Not Implemented");
-                    break;
-                case 502:
-                    LOGGER.Log("err", "URLLoaderApi HTTP status " + this._status + " Bad Gateway");
-                    break;
-                case 503:
-                    LOGGER.Log("err", "URLLoaderApi HTTP status " + this._status + " Service Unavailable");
-                    break;
-                default:
-                    if (this._status > 400) {
-                        LOGGER.Log("err", "URLLoaderApi HTTP status " + this._status + " Other status");
-                    }
-            }
+        /**
+         * The message to show a player when a request reached its onFail callback.
+         * Server errors with a JSON body never get here (they are passed to onComplete), so this is
+         * either an error status with no readable body, such as an nginx or Cloudflare error page,
+         * or no response at all.
+         *
+         * @param {IOErrorEvent} event - The IO error passed to onFail.
+         * @param {int} status - The request's HTTP status, from the `status` getter.
+         * @return {String} A player-facing message naming the HTTP status or the Flash error, e.g. "Error #2032".
+         */
+        public static function requestFailedMessage(event:IOErrorEvent, status:int):String {
+            if (status >= 400)
+                return "The server is unavailable right now (HTTP " + status + "). Please try again in a few minutes.";
+
+            var errorName:String = event && event.errorID ? "Error #" + event.errorID : "Connection error";
+            return "Couldn't reach the server. Please check your internet connection and try again in a few minutes. (" + errorName + ")";
+        }
+
+        /**
+         * Records the response's HTTP status. AIR dispatches it before COMPLETE or IO_ERROR,
+         * and it stays 0 when no response arrives.
+         *
+         * @param {HTTPStatusEvent} event - The status event the URLLoader dispatched.
+         */
+        private function onHttpStatus(event:HTTPStatusEvent):void {
+            this._status = event.status;
+        }
+
+        private function fireComplete(param1:Event):void {
+            if (this._onComplete == null)
+                return;
+
+            var decodedReqData:Object = this.decodeResponse();
+
+            if (decodedReqData)
+                this._onComplete(decodedReqData);
         }
 
         /*
@@ -217,8 +232,9 @@ package {
     * @param {IOErrorEvent} param1 - The IO error event triggered by the URLLoader.
     */
         private function loadError(param1:IOErrorEvent):void {
-            LOGGER.Log("err", "URLLoader Load Error " + this._url);
+            LOGGER.Log("err", "URLLoader Load Error HTTP " + this._status + " " + this._url);
             var errorObj:Object = null;
+
             if (this._req && this._req.data) {
                 try {
                     errorObj = JSON.parse(this._req.data);
@@ -226,6 +242,7 @@ package {
                 catch (e:Error) {
                 }
             }
+
             if (errorObj && this._onComplete != null) {
                 this._onComplete(errorObj);
             }
@@ -234,37 +251,23 @@ package {
             }
         }
 
-        public function Clear():void {
-            this._req.removeEventListener(Event.COMPLETE, this.fireComplete);
-            this._req.removeEventListener(IOErrorEvent.IO_ERROR, this.loadError);
-            this._req.removeEventListener(HTTPStatusEvent.HTTP_STATUS, this.setStatus);
-            this._req = null;
-        }
-
         /**
-         * The HTTP status of the last response, or 0 when none was received
-         * (offline, DNS, TLS or a timeout).
-         */
-        public function get status():int {
-            return this._status;
-        }
-
-        /**
-         * The message to show a player when a request reached its onFail callback.
-         * Server errors with a JSON body never get here (they are passed to onComplete), so this is
-         * either an error status with no readable body, such as an nginx or Cloudflare error page,
-         * or no response at all.
+         * Handles a request the player's sandbox blocked. It goes to the request's own onFail, like any other
+         * request that got no response, rather than raising the init screen's "Failed to connect" for every request.
+         * Requests without an onFail keep the original behaviour.
          *
-         * @param {IOErrorEvent} event - The IO error passed to onFail.
-         * @param {int} status - The request's HTTP status, from the `status` getter.
-         * @return {String} A player-facing message naming the HTTP status or the Flash error, e.g. "Error #2032".
+         * @param {SecurityErrorEvent} event - The security error the URLLoader dispatched.
          */
-        public static function requestFailedMessage(event:IOErrorEvent, status:int):String {
-            if (status >= 400)
-                return "The server is unavailable right now (HTTP " + status + "). Please try again in a few minutes.";
+        private function securityError(event:SecurityErrorEvent):void {
+            LOGGER.Log("err", "URLLoaderApi security error " + event.errorID + " " + this._url);
 
-            var errorName:String = event && event.errorID ? "Error #" + event.errorID : "Connection error";
-            return "Couldn't reach the server. Please check your internet connection and try again in a few minutes. (" + errorName + ")";
+            if (this._onError != null) {
+                this._onError(new IOErrorEvent(IOErrorEvent.IO_ERROR, false, false, event.text, event.errorID));
+                return;
+            }
+
+            GLOBAL.initError = "Failed to connect to the server.";
+            GLOBAL.eventDispatcher.dispatchEvent(new Event("initError"));
         }
 
         /**
@@ -286,26 +289,6 @@ package {
                 this._onError(new IOErrorEvent(IOErrorEvent.IO_ERROR, false, false, "HTTP " + this._status));
             }
             return null;
-        }
-
-        private function fireComplete(param1:Event):void {
-            if (this._onComplete === null) {
-                return;
-            }
-            // var decodedReqData:Object = JSON.parse(this._req.data);
-            var decodedReqData:Object = this.decodeResponse();
-
-            if (decodedReqData == null)
-                return;
-
-            if (Boolean(this._onComplete)) {
-                if (decodedReqData) {
-                    this._onComplete(decodedReqData);
-                }
-                else {
-                    print("no jdata?!" + decodedReqData, true);
-                }
-            }
         }
     }
 }
