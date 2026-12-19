@@ -774,19 +774,28 @@ package {
         public function resizeViewRect():void {
             var screen:Rectangle = GLOBAL._SCREEN;
             var padding:int = 32;
-            var scaleOffset:int = 50;
             var inverseScaleX:Number = 1 / _GROUND.scaleX;
             var inverseScaleY:Number = 1 / _GROUND.scaleY;
-            var width:Number = screen.width * inverseScaleX + padding;
-            var height:Number = screen.height * inverseScaleY + padding;
-            var x:Number = -_GROUND.x * inverseScaleX - (inverseScaleX - 1) * scaleOffset + (MAP_WIDTH >>> 1) + screen.x - padding;
-            var y:Number = -_GROUND.y * inverseScaleY - (inverseScaleY - 1) * scaleOffset + (MAP_HEIGHT >>> 1) + screen.y - padding;
+            // Invert the ground transform before converting to bitmap coordinates.
+            var left:Number = (screen.x - _GROUND.x) * inverseScaleX;
+            var top:Number = (screen.y - _GROUND.y) * inverseScaleY;
+            var visibleWidth:Number = screen.width * inverseScaleX;
+            var visibleHeight:Number = screen.height * inverseScaleY;
+            var mapHalfWidth:Number = MAP_WIDTH / 2;
+            var mapHalfHeight:Number = MAP_HEIGHT / 2;
+            var canvasX:Number = _canvasContainer ? _canvasContainer.x : -mapHalfWidth;
+            var canvasY:Number = _canvasContainer ? _canvasContainer.y : -mapHalfHeight;
+            var x:Number = left - canvasX - padding;
+            var y:Number = top - canvasY - padding;
+            var width:Number = visibleWidth + padding * 2;
+            var height:Number = visibleHeight + padding * 2;
             if (_viewRect.x == x && _viewRect.y == y && _viewRect.width == width && _viewRect.height == height) {
                 return;
             }
             _viewRect.setTo(x, y, width, height);
             if (_outerGround) {
-                _outerGround.visible = x + padding < 0 || y + padding < 0 || x + width > MAP_WIDTH || y + height > MAP_HEIGHT;
+                _outerGround.visible = left < -mapHalfWidth || top < -mapHalfHeight ||
+                    left + visibleWidth > mapHalfWidth || top + visibleHeight > mapHalfHeight;
             }
             // Visibility depends on these bounds, including after restoring the yard.
             BFOUNDATION.updateAllRasterData();
