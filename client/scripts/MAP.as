@@ -128,6 +128,10 @@ package {
 
         public static const MAP_HEIGHT:uint = 1994;
 
+        private static const YARD_PAN_WIDTH:int = 3990;
+
+        private static const YARD_PAN_HEIGHT:int = 1975;
+
         private static const _viewRect:Rectangle = new Rectangle();
 
         protected static var _effectsRasterData:RasterData;
@@ -686,43 +690,7 @@ package {
                     }
                 }
             }
-            var _loc2_:int = GLOBAL._ROOT.stage.stageWidth;
-            var _loc3_:int = GLOBAL._ROOT.stage.stageHeight;
-            var _loc4_:int = -1615;
-            var _loc5_:int = 2375;
-            var _loc6_:int = -650;
-            var _loc7_:int = 1325;
-            var _loc8_:int = 670;
-            var _loc9_:int = 760;
-            var _loc10_:int = _loc5_ - (_loc2_ >> 1);
-            var _loc11_:Number = 2;
-            if (GLOBAL._zoomed) {
-                _loc10_ = (_loc5_ - _loc2_ + _loc9_ / _loc11_) / _loc11_;
-            }
-            if (tx > _loc10_) {
-                tx = _loc10_;
-            }
-            _loc10_ = _loc4_ + (_loc2_ >> 1);
-            if (GLOBAL._zoomed) {
-                _loc10_ = (_loc4_ + _loc2_ + _loc9_ / _loc11_) / _loc11_;
-            }
-            if (tx < _loc10_) {
-                tx = _loc10_;
-            }
-            _loc10_ = _loc6_ + (_loc3_ >> 1);
-            if (GLOBAL._zoomed) {
-                _loc10_ = (_loc6_ + _loc3_ + _loc8_ / _loc11_) / _loc11_;
-            }
-            if (ty < _loc10_) {
-                ty = _loc10_;
-            }
-            _loc10_ = _loc7_ - (_loc3_ >> 1);
-            if (GLOBAL._zoomed) {
-                _loc10_ = (_loc7_ - _loc3_ + _loc8_ / _loc11_) / _loc11_;
-            }
-            if (ty > _loc10_) {
-                ty = _loc10_;
-            }
+            constrainCamera();
             d = 2;
             targX = _GROUND.x;
             targY = _GROUND.y;
@@ -753,6 +721,27 @@ package {
                 _GROUND.y = targY >> 0;
             }
             _instance.resizeViewRect();
+        }
+
+        private static function constrainCamera():void {
+            if (_autoScroll) {
+                return;
+            }
+
+            var screen:Rectangle = GLOBAL._SCREEN;
+            var center:Point = GLOBAL._SCREENCENTER;
+            // An axis with no room to pan snaps to the centre before rendering.
+            var halfPanX:Number = Math.max(0, (YARD_PAN_WIDTH * _GROUND.scaleX - screen.width) / 2);
+            var halfPanY:Number = Math.max(0, (YARD_PAN_HEIGHT * _GROUND.scaleY - screen.height) / 2);
+            tx = Math.max(center.x - halfPanX, Math.min(center.x + halfPanX, tx));
+            ty = Math.max(center.y - halfPanY, Math.min(center.y + halfPanY, ty));
+
+            if (halfPanX == 0 && _GROUND.x != tx) {
+                _GROUND.x = tx;
+            }
+            if (halfPanY == 0 && _GROUND.y != ty) {
+                _GROUND.y = ty;
+            }
         }
 
         public function get canvas():BitmapData {
@@ -810,12 +799,15 @@ package {
         }
 
         public function redrawAfterResize():void {
-            if (!_inited || !this._renderer || !_GROUND || BASE._loading || MapRoomManager.instance.isOpen) {
+            if (!_inited || !_GROUND || BASE._loading || MapRoomManager.instance.isOpen) {
                 return;
             }
+            constrainCamera();
             this.resizeViewRect();
             // Resize can expose the bitmap before the next presentation timer fires.
-            this._renderer.render();
+            if (this._renderer) {
+                this._renderer.render();
+            }
         }
 
         public static function invalidate():void {
