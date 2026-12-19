@@ -641,25 +641,19 @@ package {
         }
 
         public static function Scroll(param1:Event = null, elapsed:Number = 25):void {
-            var _loc12_:int = 0;
-            var _loc13_:Object = null;
-            var _loc14_:MonsterBase = null;
-            var _loc15_:Number = NaN;
-            var _loc16_:Number = NaN;
-            var _loc17_:Number = NaN;
-            var _loc18_:Number = NaN;
             if (_following) {
-                _loc13_ = CREEPS._creeps;
                 tx = 0;
                 ty = 0;
-                for each (_loc14_ in _loc13_) {
-                    if (_loc14_._behaviour === "attack" || _loc14_._behaviour === "loot") {
-                        _loc12_++;
-                        tx += _loc14_.x;
-                        ty += _loc14_.y;
+
+                var creepCount:int = 0;
+                for each (var creep:MonsterBase in CREEPS._creeps) {
+                    if (creep._behaviour === "attack" || creep._behaviour === "loot") {
+                        creepCount++;
+                        tx += creep.x;
+                        ty += creep.y;
                     }
                 }
-                if (_loc12_ <= 0) {
+                if (creepCount <= 0) {
                     tx = _dragX;
                     ty = _dragY;
                     if (CREEPS._creepCount == 0) {
@@ -667,21 +661,21 @@ package {
                     }
                     return;
                 }
-                tx /= _loc12_;
-                ty /= _loc12_;
+                tx /= creepCount;
+                ty /= creepCount;
                 tx = 0 - tx + GLOBAL._ROOT.stage.stageWidth * 0.5;
                 ty = 0 - ty + GLOBAL._ROOT.stage.stageHeight * 0.5;
                 _dragX = tx;
                 _dragY = ty;
             }
             else if (_dragging && UI2._scrollMap && !_autoScroll && _canScroll) {
-                _loc15_ = stage.mouseX;
-                _loc16_ = stage.mouseY;
-                tx = _loc15_ - _dragX >> 0;
-                ty = _loc16_ - _dragY >> 0;
-                _loc17_ = _loc15_ - (_dragX + _startX);
-                _loc18_ = _loc16_ - (_dragY + _startY);
-                _dragDistance = Math.abs(_loc17_ * _loc17_ + _loc18_ * _loc18_);
+                var mouseX:Number = stage.mouseX;
+                var mouseY:Number = stage.mouseY;
+                tx = mouseX - _dragX >> 0;
+                ty = mouseY - _dragY >> 0;
+                var dragDeltaX:Number = mouseX - (_dragX + _startX);
+                var dragDeltaY:Number = mouseY - (_dragY + _startY);
+                _dragDistance = Math.abs(dragDeltaX * dragDeltaX + dragDeltaY * dragDeltaY);
                 if (_dragDistance > 100) {
                     if (!_dragged) {
                         _dragged = true;
