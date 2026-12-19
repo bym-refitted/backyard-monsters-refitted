@@ -725,8 +725,8 @@ package {
             var screen:Rectangle = GLOBAL._SCREEN;
             var center:Point = GLOBAL._SCREENCENTER;
             // An axis with no room to pan snaps to the centre before rendering.
-            var halfPanX:Number = Math.max(0, (YARD_PAN_WIDTH * _GROUND.scaleX - screen.width) / 2);
-            var halfPanY:Number = Math.max(0, (YARD_PAN_HEIGHT * _GROUND.scaleY - screen.height) / 2);
+            var halfPanX:Number = YARD_PAN_WIDTH * _GROUND.scaleX / 2;
+            var halfPanY:Number = YARD_PAN_HEIGHT * _GROUND.scaleY / 2;
             tx = Math.max(center.x - halfPanX, Math.min(center.x + halfPanX, tx));
             ty = Math.max(center.y - halfPanY, Math.min(center.y + halfPanY, ty));
 
