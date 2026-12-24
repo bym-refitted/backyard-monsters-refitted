@@ -4,6 +4,7 @@ package {
     import com.monsters.display.ImageCache;
     import com.monsters.frontPage.FrontPageGraphic;
     import com.monsters.halloween.HalloweenMiniPumpkin;
+    import com.monsters.maproom_manager.MapRoomManager;
     import flash.display.Bitmap;
     import flash.display.BitmapData;
     import flash.display.DisplayObject;
@@ -12,6 +13,7 @@ package {
     import flash.events.Event;
     import flash.events.MouseEvent;
     import flash.events.TimerEvent;
+    import flash.external.ExternalInterface;
     import flash.geom.Point;
     import flash.text.TextFieldAutoSize;
     import flash.utils.Timer;
@@ -357,8 +359,52 @@ package {
             GLOBAL.Halt();
         }
 
+        /**
+         * Displays the AFK timeout popup and halts the game loop.
+         * Both the Reload button and the frame close button reboot the client in
+         * standalone Flash Player (or reload the page when running in a browser).
+         */
         public static function Timeout():void {
-            var _loc1_:MovieClip = null;
+            var _loc1_:popup_timeout = null;
+            var reloading:Boolean = false;
+            var reloadGame:Function = function(param1:MouseEvent = null):void {
+                if (reloading) {
+                    return;
+                }
+                reloading = true;
+                _loc1_.bGift.removeEventListener(MouseEvent.CLICK, reloadGame);
+                _loc1_.bGift.Enabled = false;
+                if (!GLOBAL._local && ExternalInterface.available) {
+                    GLOBAL.CallJS("reloadPage");
+                    return;
+                }
+                RemoveBG();
+                if (_loc1_.parent) {
+                    _loc1_.parent.removeChild(_loc1_);
+                }
+                if (MapRoomManager.instance.isInMapRoom2or3 && MapRoomManager.instance.isOpen) {
+                    MapRoomManager.instance.Hide();
+                }
+                if (MAPROOM_INFERNO._open) {
+                    MAPROOM_INFERNO.Hide();
+                }
+                if (MAPROOM._open) {
+                    MAPROOM.Hide();
+                }
+                SOUNDS.StopMusic();
+                GLOBAL.lastTime = 0;
+                GLOBAL._promptedAFK = false;
+                GLOBAL.UpdateAFKTimer();
+                BASE._loading = false;
+                BASE._saving = false;
+                if (LOGIN.token) {
+                    PLEASEWAIT.Show("Reloading...");
+                    LOGIN.AuthenticateUser([["token", LOGIN.token]]);
+                }
+                else {
+                    LOGIN.Login();
+                }
+            };
             SOUNDS.StopAll();
             if (GLOBAL._ROOT.stage.displayState == StageDisplayState.FULL_SCREEN) {
                 print("game timed out, kicking the client out of fullscreen");
@@ -371,22 +417,13 @@ package {
             _mcBG.height = GLOBAL._SCREEN.height;
             _mcBG.cacheAsBitmap = true;
             _loc1_ = new popup_timeout();
+            _loc1_.mcFrame.Setup(true, reloadGame);
             _loc1_.tA.htmlText = "<b>" + KEYS.Get("pop_timeout_title") + "</b>";
             _loc1_.tB.htmlText = KEYS.Get("pop_timeout_body");
-            if (!GLOBAL._flags.kongregate) {
-                if (GLOBAL._canGift) {
-                    _loc1_.bGift.SetupKey("btn_sendfreegifts");
-                    _loc1_.bGift.addEventListener(MouseEvent.CLICK, DisplayGiftSelect);
-                }
-                else {
-                    _loc1_.bGift.SetupKey("btn_invitefriendstoplay");
-                    _loc1_.bGift.addEventListener(MouseEvent.CLICK, DisplayInviteSelect);
-                }
-                _loc1_.bGift.Highlight = true;
-            }
-            else {
-                _loc1_.bGift.visible = false;
-            }
+            _loc1_.bGift.Setup("Reload");
+            _loc1_.bGift.addEventListener(MouseEvent.CLICK, reloadGame);
+            _loc1_.bGift.Highlight = true;
+            _loc1_.bGift.visible = true;
             _loc1_.x = GLOBAL._SCREENCENTER.x;
             _loc1_.y = GLOBAL._SCREENCENTER.y;
             GLOBAL._layerTop.addChild(_loc1_);
