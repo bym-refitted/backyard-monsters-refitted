@@ -128,6 +128,10 @@ package {
 
         public static const MAP_HEIGHT:uint = 1994;
 
+        private static const YARD_PAN_WIDTH:int = 3990;
+
+        private static const YARD_PAN_HEIGHT:int = 1975;
+
         private static const _viewRect:Rectangle = new Rectangle();
 
         protected static var _effectsRasterData:RasterData;
@@ -637,25 +641,19 @@ package {
         }
 
         public static function Scroll(param1:Event = null, elapsed:Number = 25):void {
-            var _loc12_:int = 0;
-            var _loc13_:Object = null;
-            var _loc14_:MonsterBase = null;
-            var _loc15_:Number = NaN;
-            var _loc16_:Number = NaN;
-            var _loc17_:Number = NaN;
-            var _loc18_:Number = NaN;
             if (_following) {
-                _loc13_ = CREEPS._creeps;
                 tx = 0;
                 ty = 0;
-                for each (_loc14_ in _loc13_) {
-                    if (_loc14_._behaviour === "attack" || _loc14_._behaviour === "loot") {
-                        _loc12_++;
-                        tx += _loc14_.x;
-                        ty += _loc14_.y;
+
+                var creepCount:int = 0;
+                for each (var creep:MonsterBase in CREEPS._creeps) {
+                    if (creep._behaviour === "attack" || creep._behaviour === "loot") {
+                        creepCount++;
+                        tx += creep.x;
+                        ty += creep.y;
                     }
                 }
-                if (_loc12_ <= 0) {
+                if (creepCount <= 0) {
                     tx = _dragX;
                     ty = _dragY;
                     if (CREEPS._creepCount == 0) {
@@ -663,21 +661,21 @@ package {
                     }
                     return;
                 }
-                tx /= _loc12_;
-                ty /= _loc12_;
+                tx /= creepCount;
+                ty /= creepCount;
                 tx = 0 - tx + GLOBAL._ROOT.stage.stageWidth * 0.5;
                 ty = 0 - ty + GLOBAL._ROOT.stage.stageHeight * 0.5;
                 _dragX = tx;
                 _dragY = ty;
             }
             else if (_dragging && UI2._scrollMap && !_autoScroll && _canScroll) {
-                _loc15_ = stage.mouseX;
-                _loc16_ = stage.mouseY;
-                tx = _loc15_ - _dragX >> 0;
-                ty = _loc16_ - _dragY >> 0;
-                _loc17_ = _loc15_ - (_dragX + _startX);
-                _loc18_ = _loc16_ - (_dragY + _startY);
-                _dragDistance = Math.abs(_loc17_ * _loc17_ + _loc18_ * _loc18_);
+                var mouseX:Number = stage.mouseX;
+                var mouseY:Number = stage.mouseY;
+                tx = mouseX - _dragX >> 0;
+                ty = mouseY - _dragY >> 0;
+                var dragDeltaX:Number = mouseX - (_dragX + _startX);
+                var dragDeltaY:Number = mouseY - (_dragY + _startY);
+                _dragDistance = Math.abs(dragDeltaX * dragDeltaX + dragDeltaY * dragDeltaY);
                 if (_dragDistance > 100) {
                     if (!_dragged) {
                         _dragged = true;
@@ -686,43 +684,7 @@ package {
                     }
                 }
             }
-            var _loc2_:int = GLOBAL._ROOT.stage.stageWidth;
-            var _loc3_:int = GLOBAL._ROOT.stage.stageHeight;
-            var _loc4_:int = -1615;
-            var _loc5_:int = 2375;
-            var _loc6_:int = -650;
-            var _loc7_:int = 1325;
-            var _loc8_:int = 670;
-            var _loc9_:int = 760;
-            var _loc10_:int = _loc5_ - (_loc2_ >> 1);
-            var _loc11_:Number = 2;
-            if (GLOBAL._zoomed) {
-                _loc10_ = (_loc5_ - _loc2_ + _loc9_ / _loc11_) / _loc11_;
-            }
-            if (tx > _loc10_) {
-                tx = _loc10_;
-            }
-            _loc10_ = _loc4_ + (_loc2_ >> 1);
-            if (GLOBAL._zoomed) {
-                _loc10_ = (_loc4_ + _loc2_ + _loc9_ / _loc11_) / _loc11_;
-            }
-            if (tx < _loc10_) {
-                tx = _loc10_;
-            }
-            _loc10_ = _loc6_ + (_loc3_ >> 1);
-            if (GLOBAL._zoomed) {
-                _loc10_ = (_loc6_ + _loc3_ + _loc8_ / _loc11_) / _loc11_;
-            }
-            if (ty < _loc10_) {
-                ty = _loc10_;
-            }
-            _loc10_ = _loc7_ - (_loc3_ >> 1);
-            if (GLOBAL._zoomed) {
-                _loc10_ = (_loc7_ - _loc3_ + _loc8_ / _loc11_) / _loc11_;
-            }
-            if (ty > _loc10_) {
-                ty = _loc10_;
-            }
+            constrainCamera();
             d = 2;
             targX = _GROUND.x;
             targY = _GROUND.y;
@@ -753,6 +715,27 @@ package {
                 _GROUND.y = targY >> 0;
             }
             _instance.resizeViewRect();
+        }
+
+        private static function constrainCamera():void {
+            if (_autoScroll) {
+                return;
+            }
+
+            var screen:Rectangle = GLOBAL._SCREEN;
+            var center:Point = GLOBAL._SCREENCENTER;
+            // An axis with no room to pan snaps to the centre before rendering.
+            var halfPanX:Number = YARD_PAN_WIDTH * _GROUND.scaleX / 2;
+            var halfPanY:Number = YARD_PAN_HEIGHT * _GROUND.scaleY / 2;
+            tx = Math.max(center.x - halfPanX, Math.min(center.x + halfPanX, tx));
+            ty = Math.max(center.y - halfPanY, Math.min(center.y + halfPanY, ty));
+
+            if (halfPanX == 0 && _GROUND.x != tx) {
+                _GROUND.x = tx;
+            }
+            if (halfPanY == 0 && _GROUND.y != ty) {
+                _GROUND.y = ty;
+            }
         }
 
         public function get canvas():BitmapData {
@@ -791,31 +774,43 @@ package {
         public function resizeViewRect():void {
             var screen:Rectangle = GLOBAL._SCREEN;
             var padding:int = 32;
-            var scaleOffset:int = 50;
             var inverseScaleX:Number = 1 / _GROUND.scaleX;
             var inverseScaleY:Number = 1 / _GROUND.scaleY;
-            var width:Number = screen.width * inverseScaleX + padding;
-            var height:Number = screen.height * inverseScaleY + padding;
-            var x:Number = -_GROUND.x * inverseScaleX - (inverseScaleX - 1) * scaleOffset + (MAP_WIDTH >>> 1) + screen.x - padding;
-            var y:Number = -_GROUND.y * inverseScaleY - (inverseScaleY - 1) * scaleOffset + (MAP_HEIGHT >>> 1) + screen.y - padding;
+            // Invert the ground transform before converting to bitmap coordinates.
+            var left:Number = (screen.x - _GROUND.x) * inverseScaleX;
+            var top:Number = (screen.y - _GROUND.y) * inverseScaleY;
+            var visibleWidth:Number = screen.width * inverseScaleX;
+            var visibleHeight:Number = screen.height * inverseScaleY;
+            var mapHalfWidth:Number = MAP_WIDTH / 2;
+            var mapHalfHeight:Number = MAP_HEIGHT / 2;
+            var canvasX:Number = _canvasContainer ? _canvasContainer.x : -mapHalfWidth;
+            var canvasY:Number = _canvasContainer ? _canvasContainer.y : -mapHalfHeight;
+            var x:Number = left - canvasX - padding;
+            var y:Number = top - canvasY - padding;
+            var width:Number = visibleWidth + padding * 2;
+            var height:Number = visibleHeight + padding * 2;
             if (_viewRect.x == x && _viewRect.y == y && _viewRect.width == width && _viewRect.height == height) {
                 return;
             }
             _viewRect.setTo(x, y, width, height);
             if (_outerGround) {
-                _outerGround.visible = x + padding < 0 || y + padding < 0 || x + width > MAP_WIDTH || y + height > MAP_HEIGHT;
+                _outerGround.visible = left < -mapHalfWidth || top < -mapHalfHeight ||
+                    left + visibleWidth > mapHalfWidth || top + visibleHeight > mapHalfHeight;
             }
             // Visibility depends on these bounds, including after restoring the yard.
             BFOUNDATION.updateAllRasterData();
         }
 
         public function redrawAfterResize():void {
-            if (!_inited || !this._renderer || !_GROUND || BASE._loading || MapRoomManager.instance.isOpen) {
+            if (!_inited || !_GROUND || BASE._loading || MapRoomManager.instance.isOpen) {
                 return;
             }
+            constrainCamera();
             this.resizeViewRect();
             // Resize can expose the bitmap before the next presentation timer fires.
-            this._renderer.render();
+            if (this._renderer) {
+                this._renderer.render();
+            }
         }
 
         public static function invalidate():void {
